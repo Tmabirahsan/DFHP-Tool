@@ -190,13 +190,15 @@ MILDMASTER_PERMIT_RATE = 0.05
 # C02 (12/11/2026): HS HP sized to 1.00 x heating design load (was 1.15). The HP_HS_sz >= HP_CS_sz floor is kept.
 HS_HP_HEATING_SIZE_FACTOR_MIN = 1.00
 HS_HP_SIZE_INCREMENT_MBH = 6.0
-HS_HP_MAX_SIZE_MBH = 60.0
+# C03 (12/11/2026): 60 MBH cap removed (was 60.0); np.inf means no cap.
+HS_HP_MAX_SIZE_MBH = np.inf
 
 # ccASHP family sizing.
 CCASHP_HEATING_SIZE_FACTOR_MIN = 1.00
 CCASHP_HEATING_SIZE_FACTOR_PREFERRED_MAX = 1.15
 CCASHP_COOLING_SIZE_FACTOR = 1.15
-CCASHP_MAX_SIZE_MBH = 60.0
+# C03 (12/11/2026): 60 MBH cap removed for ccASHP, COP King and Mild Master (was 60.0).
+CCASHP_MAX_SIZE_MBH = np.inf
 
 # If True, size each ccASHP family member from cooling instead of heating in
 # warm climates where design heating load is lower than design cooling load.

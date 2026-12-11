@@ -33,6 +33,30 @@ comparison is cumulative: it compares the code as of that change against the ori
 
 ---
 
+## C03: Remove the 60 MBH cap for all heat pumps
+- Date / approved by: 12/11/2026, Abir
+- Validation Board finding(s): F04
+- Script / function / lines: `5_HP_auto_sizing_09242026.py`, `HS_HP_MAX_SIZE_MBH` (L193) and `CCASHP_MAX_SIZE_MBH`
+  (L199, used for ccASHP, COP King and Mild Master)
+- Before: `HS_HP_MAX_SIZE_MBH = 60.0`, `CCASHP_MAX_SIZE_MBH = 60.0`
+- After: both `np.inf` (no cap). The furnace cap (120 MBH) is unchanged.
+- Why: the cap left the heat pumps too small to meet the heating design load (Chicago 1980 1800 sq ft: HS HP
+  covered 0.67, ccASHP 0.97, COP King 0.84, Mild Master 0.73 of the design load).
+- Impact (Chicago 1980 1800 sq ft), see `validation/C03/comparison.md` (cumulative with C01 and C02):
+  - Sizes: HS HP 60 -> 90, ccASHP 60 -> 66, COP King 60 -> 72, Mild Master 60 -> 84 MBH. Installed cost: HS HP
+    $8,143 -> $10,185, ccASHP $11,397 -> $11,745, COP King $13,530 -> $14,305, Mild Master $11,951 -> $13,412.
+  - Backup heat falls (9 HSPF ASHP 1,373 -> 523 kWh; COP King 36 -> 10; Mild Master 90 -> 16), and ccASHP peak
+    demand falls 11 -> 6 kW.
+  - Total energy, cost and CO2 rise for every HYB2-HYB5 and HP-only case (e.g. 9 HSPF ASHP 10,228 -> 11,036 kWh,
+    COP King 6,711 -> 7,244 kWh, HYB4 Smart Emission 7,665 -> 8,169 lb CO2, Mild Master 7,579 -> 9,260 kWh).
+    Larger units spend more hours below minimum speed, where the current low-load COP derate (F06) applies, and
+    the single-stage defrost kWh scales with size every hour below 40 F (F32). These results should be re-read
+    after those equation fixes.
+  - Cooling with the larger units also uses more energy (e.g. Mild Master 2,105 -> 2,708 kWh).
+- Note: without a cap, some sizes exceed a single residential unit (Chicago 1980 3000 sq ft: HS HP 138 MBH,
+  Mild Master 126 MBH). Installed costs for those sizes are extrapolated from the cost equations.
+- Commit: see `git log --grep C03`
+
 ## C02: Size HS HP to 1.0 x heating design load
 - Date / approved by: 12/11/2026, Abir
 - Validation Board finding(s): F04
