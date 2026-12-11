@@ -254,60 +254,15 @@ LEGACY_STRATEGY_COST_COLUMNS = [
 # Optional manual final-size overrides applied AFTER the automatic sizing logic.
 # Key format:
 #     (location_key, vintage_year, floor_area_sqft)
+# Value: {"AC_sz": 36, "HP_CS_sz": 36, ...}
 #
-# Existing manual AC / CS HP overrides are retained for the original 1800-sqft
-# cases only. Add separate 2400/3000 entries later only if QA shows they are needed.
+# C01 (12/11/2026, Validation Board F29/F14): the 22 hand-typed AC / CS HP overrides
+# (added 8/14 and 9/24) were removed so the automatic sizing rules are the only
+# source of equipment sizes. The removed entries are listed in CHANGELOG.md (C01).
+# Leave this empty unless a documented, reviewed reason requires an override.
 MANUAL_FINAL_SIZE_OVERRIDES_MBH_BY_SITE_KEY: dict[
     tuple[str, int, int], dict[str, float]
-] = {
-    # -------------------------------------------------------------------------
-    # Bend
-    # -------------------------------------------------------------------------
-    ("bend", 1980, 1800): {"AC_sz": 42, "HP_CS_sz": 42},
-    ("bend", 1980, 2400): {"AC_sz": 48, "HP_CS_sz": 48},
-    ("bend", 1980, 3000): {"AC_sz": 54, "HP_CS_sz": 48},
-
-    ("bend", 2006, 1800): {"AC_sz": 24},
-    ("bend", 2006, 2400): {"AC_sz": 24, "HP_CS_sz": 24},
-    ("bend", 2006, 3000): {"AC_sz": 24, "HP_CS_sz": 24},
-
-    # -------------------------------------------------------------------------
-    # Chicago
-    # -------------------------------------------------------------------------
-    ("chicago", 1980, 1800): {"AC_sz": 36, "HP_CS_sz": 36},
-    ("chicago", 1980, 2400): {"AC_sz": 42, "HP_CS_sz": 42},
-    ("chicago", 1980, 3000): {"AC_sz": 48, "HP_CS_sz": 42},
-
-    # -------------------------------------------------------------------------
-    # Long Branch
-    # -------------------------------------------------------------------------
-    ("longbranch", 1980, 3000): {"HP_CS_sz": 42},
-
-    # -------------------------------------------------------------------------
-    # Minneapolis
-    # -------------------------------------------------------------------------
-    ("minneapolis", 1980, 1800): {"AC_sz": 42, "HP_CS_sz": 42},
-    ("minneapolis", 1980, 2400): {"AC_sz": 48, "HP_CS_sz": 48},
-    ("minneapolis", 1980, 3000): {"AC_sz": 54, "HP_CS_sz": 48},
-
-    # -------------------------------------------------------------------------
-    # Toronto
-    # -------------------------------------------------------------------------
-    ("toronto", 1980, 1800): {"AC_sz": 30, "HP_CS_sz": 30},
-    ("toronto", 1980, 2400): {"HP_CS_sz": 30},
-    ("toronto", 1980, 3000): {"AC_sz": 36, "HP_CS_sz": 36},
-
-    # -------------------------------------------------------------------------
-    # Vancouver
-    # -------------------------------------------------------------------------
-    ("vancouver", 1980, 1800): {"AC_sz": 36, "HP_CS_sz": 36},
-    ("vancouver", 1980, 2400): {"AC_sz": 42, "HP_CS_sz": 42},
-    ("vancouver", 1980, 3000): {"AC_sz": 48, "HP_CS_sz": 42},
-
-    ("vancouver", 2006, 1800): {"AC_sz": 18},
-    ("vancouver", 2006, 2400): {"AC_sz": 18, "HP_CS_sz": 18},
-    ("vancouver", 2006, 3000): {"AC_sz": 18, "HP_CS_sz": 18},
-}
+] = {}
 
 MANUAL_FINAL_SIZE_OVERRIDE_COLUMNS = {
     FURNACE_SIZE_COL,

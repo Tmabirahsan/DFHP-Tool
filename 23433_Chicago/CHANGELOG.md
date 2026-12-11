@@ -33,6 +33,51 @@ comparison is cumulative: it compares the code as of that change against the ori
 
 ---
 
+## C01: Remove hand-typed AC / CS HP size overrides
+- Date / approved by: 12/11/2026, Abir
+- Validation Board finding(s): F29, F14
+- Script / function / lines: `5_HP_auto_sizing_09242026.py`, `MANUAL_FINAL_SIZE_OVERRIDES_MBH_BY_SITE_KEY` (was L254-310)
+- Before: 22 hand-typed final sizes replaced the automatic AC / CS HP sizes (added 8/14 and 9/24):
+  - `("bend", 1980, 1800): {"AC_sz": 42, "HP_CS_sz": 42},`
+  - `("bend", 1980, 2400): {"AC_sz": 48, "HP_CS_sz": 48},`
+  - `("bend", 1980, 3000): {"AC_sz": 54, "HP_CS_sz": 48},`
+  - `("bend", 2006, 1800): {"AC_sz": 24},`
+  - `("bend", 2006, 2400): {"AC_sz": 24, "HP_CS_sz": 24},`
+  - `("bend", 2006, 3000): {"AC_sz": 24, "HP_CS_sz": 24},`
+  - `("chicago", 1980, 1800): {"AC_sz": 36, "HP_CS_sz": 36},`
+  - `("chicago", 1980, 2400): {"AC_sz": 42, "HP_CS_sz": 42},`
+  - `("chicago", 1980, 3000): {"AC_sz": 48, "HP_CS_sz": 42},`
+  - `("longbranch", 1980, 3000): {"HP_CS_sz": 42},`
+  - `("minneapolis", 1980, 1800): {"AC_sz": 42, "HP_CS_sz": 42},`
+  - `("minneapolis", 1980, 2400): {"AC_sz": 48, "HP_CS_sz": 48},`
+  - `("minneapolis", 1980, 3000): {"AC_sz": 54, "HP_CS_sz": 48},`
+  - `("toronto", 1980, 1800): {"AC_sz": 30, "HP_CS_sz": 30},`
+  - `("toronto", 1980, 2400): {"HP_CS_sz": 30},`
+  - `("toronto", 1980, 3000): {"AC_sz": 36, "HP_CS_sz": 36},`
+  - `("vancouver", 1980, 1800): {"AC_sz": 36, "HP_CS_sz": 36},`
+  - `("vancouver", 1980, 2400): {"AC_sz": 42, "HP_CS_sz": 42},`
+  - `("vancouver", 1980, 3000): {"AC_sz": 48, "HP_CS_sz": 42},`
+  - `("vancouver", 2006, 1800): {"AC_sz": 18},`
+  - `("vancouver", 2006, 2400): {"AC_sz": 18, "HP_CS_sz": 18},`
+  - `("vancouver", 2006, 3000): {"AC_sz": 18, "HP_CS_sz": 18},`
+- After: the table is empty; the automatic sizing rule (smallest 6 MBH step with capacity at the cooling design
+  temperature >= 1.15 x design cooling load) is the only source of AC and CS HP sizes. The override mechanism is
+  kept but unused.
+- Why: sizes must come from the documented autosizing rule, not hard-coding. With the 9/29 loads the automatic
+  sizes already keep the peak hourly cooling load below capacity for Chicago 1980 (max load/capacity 0.84 / 0.85 /
+  0.98 for 1800 / 2400 / 3000 sq ft), which was the stated reason for the overrides.
+- Impact (Chicago 1980 1800 sq ft), see `validation/C01/comparison.md`:
+  - Sizes: AC 36 -> 30 MBH, CS HP 36 -> 30 MBH (2400 sq ft: 42 -> 36 / 42 -> 36; 3000 sq ft: 48 -> 36 / 42 -> 36).
+  - AFUE-95% baseline: cooling 1,629 -> 1,560 kWh, annual cost $689 -> $680, installed $9,913 -> $9,666.
+  - HYB1 Switchover-35 F: electricity 4,036 -> 3,869 kWh, 15-yr cost vs AFUE-95 $1,974 -> $1,620.
+  - HYB1 Smart Emission: CO2 9,395 -> 9,197 lb/yr, 15-yr cost $3,248 -> $2,804.
+  - HYB2-5 and HP-only energy are unchanged; their 15-yr cost vs AFUE-95 rises by about $380 because the baseline
+    got cheaper.
+- Note: only the six Chicago rows have design-load records in this repo, so only Chicago sizes were re-computed.
+  Other cities keep the sizes already in `site_configurations_ph2_original.csv` until Script 5 is re-run with
+  their design-load files.
+- Commit: see `git log --grep C01`
+
 ## C00: Change log, frozen baseline and comparison script
 - Date / approved by: 12/11/2026, Abir
 - Validation Board finding(s): none (infrastructure)

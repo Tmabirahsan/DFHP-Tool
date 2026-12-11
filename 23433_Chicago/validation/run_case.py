@@ -35,6 +35,7 @@ BASELINE = VALIDATION / "baseline"
 SCRIPT5 = "5_HP_auto_sizing_09242026.py"
 SCRIPT6 = "6_HybHP_Modeling_09282026.py"
 SITE_CONFIG = "site_configurations_ph2.csv"
+RUN_CONFIG = "site_configurations_run.csv"  # active=1 only for the selected sites
 DEFAULT_SITES = ["Chicago_IL_2022_1980_1800sqft"]
 
 SIZE_COLS = ["Furnace_sz", "AC_sz", "HP_CS_sz", "HP_HS_sz", "ccASHP_sz", "COPKing_sz", "MildMaster_sz"]
@@ -78,9 +79,10 @@ def run_sizing(work: Path) -> None:
 
 
 def run_engine(work: Path, sites: list[str]) -> None:
+    # Write a separate run copy so site_configurations_ph2.csv (Script 5 output) is left as produced.
     config = pd.read_csv(work / SITE_CONFIG, encoding="utf-8-sig")
     config["active"] = config["site_name"].isin(sites).astype(int)
-    config.to_csv(work / SITE_CONFIG, index=False, encoding="utf-8-sig")
+    config.to_csv(work / RUN_CONFIG, index=False, encoding="utf-8-sig")
 
     spec = importlib.util.spec_from_file_location("engine6", work / SCRIPT6)
     engine = importlib.util.module_from_spec(spec)
@@ -90,6 +92,7 @@ def run_engine(work: Path, sites: list[str]) -> None:
     try:
         spec.loader.exec_module(engine)
         engine.PLOT_OUTPUTS = False
+        engine.SITE_CONFIG_FILE = Path(RUN_CONFIG)
         engine.main()
     finally:
         os.chdir(old_cwd)
