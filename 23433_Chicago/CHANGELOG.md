@@ -33,6 +33,20 @@ comparison is cumulative: it compares the code as of that change against the ori
 
 ---
 
+## C02: Size HS HP to 1.0 x heating design load
+- Date / approved by: 12/11/2026, Abir
+- Validation Board finding(s): F04
+- Script / function / lines: `5_HP_auto_sizing_09242026.py`, `HS_HP_HEATING_SIZE_FACTOR_MIN` (L190)
+- Before: `HS_HP_HEATING_SIZE_FACTOR_MIN = 1.15` (smallest 6 MBH step with capacity at the heating design
+  temperature >= 1.15 x design heating load, capped at 60 MBH)
+- After: `HS_HP_HEATING_SIZE_FACTOR_MIN = 1.00`. The safeguard is unchanged: if the heating-based HS HP size is
+  smaller than the final CS HP size, it is raised to the CS HP size (HP_HS_sz >= HP_CS_sz).
+- Why: the HS HP should be sized to the heating design load, not 15% above it.
+- Impact (Chicago 1980 1800 sq ft), see `validation/C02/comparison.md`: required HS HP size 108 -> 90 MBH
+  (2400 sq ft: 132 -> 114; 3000 sq ft: 156 -> 138). The final size stays 60 MBH because the 60 MBH cap still
+  applies, so results are identical to C01. The change takes effect with C03.
+- Commit: see `git log --grep C02`
+
 ## C01: Remove hand-typed AC / CS HP size overrides
 - Date / approved by: 12/11/2026, Abir
 - Validation Board finding(s): F29, F14

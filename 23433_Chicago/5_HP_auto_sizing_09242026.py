@@ -187,7 +187,8 @@ COPKING_PERMIT_RATE = 0.05
 MILDMASTER_PERMIT_RATE = 0.05
 
 # HS HP heating sizing.
-HS_HP_HEATING_SIZE_FACTOR_MIN = 1.15
+# C02 (12/11/2026): HS HP sized to 1.00 x heating design load (was 1.15). The HP_HS_sz >= HP_CS_sz floor is kept.
+HS_HP_HEATING_SIZE_FACTOR_MIN = 1.00
 HS_HP_SIZE_INCREMENT_MBH = 6.0
 HS_HP_MAX_SIZE_MBH = 60.0
 
