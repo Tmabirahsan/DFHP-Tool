@@ -1,0 +1,251 @@
+﻿====================================================================================================
+site_configurations_ph2_original.csv | 23433
+shape: (52, 24)
+columns: ['site_id', 'active', 'site_name', 'baseline_system', 'Furnace_sz', 'HP_CS_sz', 'HP_HS_sz', 'ccASHP_sz', 'AC_sz', 'duplicate_site_name', 'AFUE-80%', 'AFUE-90%', 'AFUE-95%', 'Hybrid 1 Smart Control-Cost', 'Hybrid 1 Smart Control-Emission', 'Hybrid 1 Switchover-40Â°F', 'Hybrid 2 Smart Control-Cost', 'Hybrid 2 Smart Control-Emission', 'Hybrid 2 Switchover-10Â°F', 'Hybrid 2 Switchover-20Â°F', 'Hybrid 2 Switchover-30Â°F', 'Hybrid 2 Switchover-40Â°F', '9 HSPF ASHP', '10.5 HSPF ccASHP']
+                                                          0                           1                           2                           3
+site_id                                                   1                           2                           3                           4
+active                                                    1                           1                           1                           1
+site_name                        Chicago_IL_2022_1980_HYB95  Chicago_IL_2022_2006_HYB95  Chicago_IL_2022_1980_HYB80  Chicago_IL_2022_2006_HYB80
+baseline_system                                    AFUE-95%                    AFUE-95%                    AFUE-80%                    AFUE-80%
+Furnace_sz                                               50                          50                          50                          50
+HP_CS_sz                                                 24                          24                          24                          24
+HP_HS_sz                                                 60                          60                          60                          60
+ccASHP_sz                                                54                          48                          54                          48
+AC_sz                                                    24                          18                          24                          18
+duplicate_site_name                                       0                           0                           0                           0
+AFUE-80%                                             -977.0                      -973.0                      -977.0                      -973.0
+AFUE-90%                                             -133.0                      -120.0                      -133.0                      -120.0
+AFUE-95%                                                  0                           0                           0                           0
+Hybrid 1 Smart Control-Cost                          3131.0                      3021.0                      3131.0                      3021.0
+Hybrid 1 Smart Control-Emission                      3131.0                      3021.0                      3131.0                      3021.0
+Hybrid 1 Switchover-40Â°F                            3131.0                      3021.0                      3131.0                      3021.0
+Hybrid 2 Smart Control-Cost                         10473.0                      9914.0                     10473.0                      9914.0
+Hybrid 2 Smart Control-Emission                     10473.0                      9914.0                     10473.0                      9914.0
+Hybrid 2 Switchover-10Â°F                           10473.0                      9914.0                     10473.0                      9914.0
+Hybrid 2 Switchover-20Â°F                           10473.0                      9914.0                     10473.0                      9914.0
+Hybrid 2 Switchover-30Â°F                           10473.0                      9914.0                     10473.0                      9914.0
+Hybrid 2 Switchover-40Â°F                           10473.0                      9914.0                     10473.0                      9914.0
+9 HSPF ASHP                                          5342.0                      5394.0                      5342.0                      5394.0
+10.5 HSPF ccASHP                                    10473.0                      9914.0                     10473.0                      9914.0
+====================================================================================================
+site_configurations_ph2.csv | 23433
+shape: (78, 22)
+columns: ['site_id', 'active', 'site_name', 'baseline_system', 'Furnace_sz', 'HP_CS_sz', 'HP_HS_sz', 'ccASHP_sz', 'AC_sz', 'duplicate_site_name', 'floor_area_sqft', 'COPKing_sz', 'MildMaster_sz', 'Furnace80_total_cost_USD', 'Furnace90_total_cost_USD', 'Furnace95_total_cost_USD', 'AC_SEER14_total_cost_USD', 'HP_CS_total_cost_USD', 'HP_HS_total_cost_USD', 'ccASHP_total_cost_USD', 'COPKing_total_cost_USD', 'MildMaster_total_cost_USD']
+                                                       0
+site_id                                                1
+active                                                 1
+site_name                  Chicago_IL_2022_1980_1800sqft
+baseline_system                                 AFUE-95%
+Furnace_sz                                            55
+HP_CS_sz                                              36
+HP_HS_sz                                              60
+ccASHP_sz                                             60
+AC_sz                                                 36
+duplicate_site_name                                    0
+floor_area_sqft                                     1800
+COPKing_sz                                          60.0
+MildMaster_sz                                       60.0
+Furnace80_total_cost_USD                        3252.503
+Furnace90_total_cost_USD                        3685.003
+Furnace95_total_cost_USD                        3901.253
+AC_SEER14_total_cost_USD                     6011.281062
+HP_CS_total_cost_USD                         6508.634544
+HP_HS_total_cost_USD                         8142.737402
+ccASHP_total_cost_USD                       11396.953846
+COPKing_total_cost_USD                      13529.615385
+MildMaster_total_cost_USD                   11951.416923
+====================================================================================================
+site_configurations_ph2_sizing_log.csv | 23433
+shape: (78, 134)
+columns: ['site_row_index', 'site_name', 'site_key', 'floor_area_sqft', 'matched_design_file', 'status', 'cooling_design_oat_f', 'heating_design_oat_f', 'design_total_cooling_load_mbh', 'design_total_heating_load_mbh', 'design_sensible_cooling_load_mbh', 'design_latent_cooling_load_mbh', 'old_Furnace_sz', 'Furnace_required_size_before_rounding_mbh', 'Furnace_rounded_size_before_minimum_mbh', 'Furnace_min_size_mbh', 'Furnace_was_raised_to_min_size', 'Furnace_size_after_min_before_cap_mbh', 'Furnace_rounded_size_before_cap_mbh', 'Furnace_size_increment_mbh', 'Furnace_max_size_mbh', 'Furnace_was_capped_at_max_size', 'Furnace_heating_size_factor_min', 'old_AC_sz', 'AC_required_size_before_rounding_mbh', 'AC_size_increment_mbh', 'AC_capacity_factor_at_cooling_design', 'AC_cooling_size_factor_min', 'old_HP_CS_sz', 'HP_CS_required_size_before_rounding_mbh', 'HP_CS_size_increment_mbh', 'HP_CS_capacity_factor_at_cooling_design', 'HP_CS_cooling_size_factor_min', 'old_HP_HS_sz', 'HP_HS_required_size_before_rounding_mbh', 'HP_HS_rounded_size_before_cap_mbh', 'HP_HS_size_increment_mbh', 'HP_HS_max_size_mbh', 'HP_HS_was_capped_at_max_size', 'HP_HS_heating_capacity_factor_at_heating_design', 'HP_HS_heating_size_factor_min', 'HP_HS_action', 'old_ccASHP_sz', 'ccASHP_use_cooling_based_sizing_when_cooling_load_dominates', 'ccASHP_heating_load_lower_than_cooling_load', 'ccASHP_sizing_basis', 'ccASHP_heating_required_size_before_rounding_mbh', 'ccASHP_cooling_required_size_before_rounding_mbh', 'ccASHP_required_size_before_rounding_mbh', 'ccASHP_rounded_size_before_cap_mbh', 'ccASHP_size_increment_mbh', 'ccASHP_max_size_mbh', 'ccASHP_was_capped_at_max_size', 'ccASHP_heating_capacity_factor_at_heating_design', 'ccASHP_cooling_capacity_factor_at_cooling_design', 'ccASHP_heating_size_factor_min', 'ccASHP_cooling_size_factor_target', 'old_COPKing_sz', 'COPKing_use_cooling_based_sizing_when_cooling_load_dominates', 'COPKing_heating_load_lower_than_cooling_load', 'COPKing_sizing_basis', 'COPKing_heating_required_size_before_rounding_mbh', 'COPKing_cooling_required_size_before_rounding_mbh', 'COPKing_required_size_before_rounding_mbh', 'COPKing_rounded_size_before_cap_mbh', 'COPKing_size_increment_mbh', 'COPKing_max_size_mbh', 'COPKing_was_capped_at_max_size', 'COPKing_heating_capacity_factor_at_heating_design', 'COPKing_cooling_capacity_factor_at_cooling_design', 'COPKing_heating_size_factor_min', 'COPKing_cooling_size_factor_target', 'old_MildMaster_sz', 'MildMaster_use_cooling_based_sizing_when_cooling_load_dominates', 'MildMaster_heating_load_lower_than_cooling_load', 'MildMaster_sizing_basis', 'MildMaster_heating_required_size_before_rounding_mbh', 'MildMaster_cooling_required_size_before_rounding_mbh', 'MildMaster_required_size_before_rounding_mbh', 'MildMaster_rounded_size_before_cap_mbh', 'MildMaster_size_increment_mbh', 'MildMaster_max_size_mbh', 'MildMaster_was_capped_at_max_size', 'MildMaster_heating_capacity_factor_at_heating_design', 'MildMaster_cooling_capacity_factor_at_cooling_design', 'MildMaster_heating_size_factor_min', 'MildMaster_cooling_size_factor_target', 'manual_final_size_override_applied', 'manual_final_size_override_columns', 'AC_automatic_size_before_manual_override_mbh', 'AC_manual_final_size_override_mbh', 'HP_CS_automatic_size_before_manual_override_mbh', 'HP_CS_manual_final_size_override_mbh', 'HP_HS_size_before_CS_floor_mbh', 'HP_CS_final_size_used_as_HS_floor_mbh', 'HP_HS_was_raised_to_CS_HP_size', 'HP_HS_size_after_CS_floor_mbh', 'new_Furnace_sz', 'Furnace_heating_capacity_at_design_mbh', 'Furnace_heating_size_factor', 'Furnace_passes_heating_threshold_after_cap', 'new_AC_sz', 'AC_capacity_at_cooling_design_mbh', 'AC_cooling_size_factor', 'AC_passes_cooling_threshold', 'new_HP_CS_sz', 'HP_CS_capacity_at_cooling_design_mbh', 'HP_CS_cooling_size_factor', 'HP_CS_passes_cooling_threshold', 'new_HP_HS_sz', 'HP_HS_heating_capacity_at_design_mbh', 'HP_HS_heating_size_factor', 'HP_HS_passes_heating_threshold_after_cap', 'new_ccASHP_sz', 'ccASHP_heating_capacity_at_design_mbh', 'ccASHP_cooling_capacity_at_design_mbh', 'ccASHP_heating_size_factor', 'ccASHP_cooling_size_factor', 'ccASHP_passes_heating_threshold_after_cap', 'ccASHP_passes_cooling_threshold_after_cap', 'new_COPKing_sz', 'COPKing_heating_capacity_at_design_mbh', 'COPKing_cooling_capacity_at_design_mbh', 'COPKing_heating_size_factor', 'COPKing_cooling_size_factor', 'COPKing_passes_heating_threshold_after_cap', 'COPKing_passes_cooling_threshold_after_cap', 'new_MildMaster_sz', 'MildMaster_heating_capacity_at_design_mbh', 'MildMaster_cooling_capacity_at_design_mbh', 'MildMaster_heating_size_factor', 'MildMaster_cooling_size_factor', 'MildMaster_passes_heating_threshold_after_cap', 'MildMaster_passes_cooling_threshold_after_cap']
+                                                                                                0
+site_row_index                                                                                  0
+site_name                                                           Chicago_IL_2022_1980_1800sqft
+site_key                                                                  ('chicago', 1980, 1800)
+floor_area_sqft                                                                              1800
+matched_design_file                                              Chicago,IL-1800sqft_1980 RD.xlsx
+status                                                                                         OK
+cooling_design_oat_f                                                                         91.2
+heating_design_oat_f                                                                         -0.5
+design_total_cooling_load_mbh                                                           22.142306
+design_total_heating_load_mbh                                                           35.938015
+design_sensible_cooling_load_mbh                                                          12.9474
+design_latent_cooling_load_mbh                                                            5.33245
+old_Furnace_sz                                                                                 50
+Furnace_required_size_before_rounding_mbh                                               50.313221
+Furnace_rounded_size_before_minimum_mbh                                                      55.0
+Furnace_min_size_mbh                                                                         40.0
+Furnace_was_raised_to_min_size                                                              False
+Furnace_size_after_min_before_cap_mbh                                                        55.0
+Furnace_rounded_size_before_cap_mbh                                                          55.0
+Furnace_size_increment_mbh                                                                    5.0
+Furnace_max_size_mbh                                                                        120.0
+Furnace_was_capped_at_max_size                                                              False
+Furnace_heating_size_factor_min                                                               1.4
+old_AC_sz                                                                                      24
+AC_required_size_before_rounding_mbh                                                    26.971894
+AC_size_increment_mbh                                                                         6.0
+AC_capacity_factor_at_cooling_design                                                     0.944081
+AC_cooling_size_factor_min                                                                   1.15
+old_HP_CS_sz                                                                                   24
+HP_CS_required_size_before_rounding_mbh                                                 26.469285
+HP_CS_size_increment_mbh                                                                      6.0
+HP_CS_capacity_factor_at_cooling_design                                                  0.962008
+HP_CS_cooling_size_factor_min                                                                1.15
+old_HP_HS_sz                                                                                   60
+HP_HS_required_size_before_rounding_mbh                                                103.309665
+HP_HS_rounded_size_before_cap_mbh                                                           108.0
+HP_HS_size_increment_mbh                                                                      6.0
+HP_HS_max_size_mbh                                                                           60.0
+HP_HS_was_capped_at_max_size                                                                 True
+HP_HS_heating_capacity_factor_at_heating_design                                          0.400047
+HP_HS_heating_size_factor_min                                                                1.15
+HP_HS_action                                                       automatic heating-based sizing
+old_ccASHP_sz                                                                                  54
+ccASHP_use_cooling_based_sizing_when_cooling_load_dominates                                  True
+ccASHP_heating_load_lower_than_cooling_load                                                 False
+ccASHP_sizing_basis                                                       heating_load_min_factor
+ccASHP_heating_required_size_before_rounding_mbh                                        61.984359
+ccASHP_cooling_required_size_before_rounding_mbh                                        29.183157
+ccASHP_required_size_before_rounding_mbh                                                61.984359
+ccASHP_rounded_size_before_cap_mbh                                                           66.0
+ccASHP_size_increment_mbh                                                                     6.0
+ccASHP_max_size_mbh                                                                          60.0
+ccASHP_was_capped_at_max_size                                                                True
+ccASHP_heating_capacity_factor_at_heating_design                                         0.579792
+ccASHP_cooling_capacity_factor_at_cooling_design                                         0.872546
+ccASHP_heating_size_factor_min                                                                1.0
+ccASHP_cooling_size_factor_target                                                            1.15
+old_COPKing_sz                                                                                NaN
+COPKing_use_cooling_based_sizing_when_cooling_load_dominates                                 True
+COPKing_heating_load_lower_than_cooling_load                                                False
+COPKing_sizing_basis                                                      heating_load_min_factor
+COPKing_heating_required_size_before_rounding_mbh                                       71.514436
+COPKing_cooling_required_size_before_rounding_mbh                                       24.290497
+COPKing_required_size_before_rounding_mbh                                               71.514436
+COPKing_rounded_size_before_cap_mbh                                                          72.0
+COPKing_size_increment_mbh                                                                    6.0
+COPKing_max_size_mbh                                                                         60.0
+COPKing_was_capped_at_max_size                                                               True
+COPKing_heating_capacity_factor_at_heating_design                                        0.502528
+COPKing_cooling_capacity_factor_at_cooling_design                                        1.048297
+COPKing_heating_size_factor_min                                                               1.0
+COPKing_cooling_size_factor_target                                                           1.15
+old_MildMaster_sz                                                                             NaN
+MildMaster_use_cooling_based_sizing_when_cooling_load_dominates                              True
+MildMaster_heating_load_lower_than_cooling_load                                             False
+MildMaster_sizing_basis                                                   heating_load_min_factor
+MildMaster_heating_required_size_before_rounding_mbh                                    82.529441
+MildMaster_cooling_required_size_before_rounding_mbh                                      23.8771
+MildMaster_required_size_before_rounding_mbh                                            82.529441
+MildMaster_rounded_size_before_cap_mbh                                                       84.0
+MildMaster_size_increment_mbh                                                                 6.0
+MildMaster_max_size_mbh                                                                      60.0
+MildMaster_was_capped_at_max_size                                                            True
+MildMaster_heating_capacity_factor_at_heating_design                                     0.435457
+MildMaster_cooling_capacity_factor_at_cooling_design                                     1.066447
+MildMaster_heating_size_factor_min                                                            1.0
+MildMaster_cooling_size_factor_target                                                        1.15
+manual_final_size_override_applied                                                           True
+manual_final_size_override_columns                                                AC_sz, HP_CS_sz
+AC_automatic_size_before_manual_override_mbh                                                 30.0
+AC_manual_final_size_override_mbh                                                            36.0
+HP_CS_automatic_size_before_manual_override_mbh                                              30.0
+HP_CS_manual_final_size_override_mbh                                                         36.0
+HP_HS_size_before_CS_floor_mbh                                                                 60
+HP_CS_final_size_used_as_HS_floor_mbh                                                          36
+HP_HS_was_raised_to_CS_HP_size                                                              False
+HP_HS_size_after_CS_floor_mbh                                                                  60
+new_Furnace_sz                                                                                 55
+Furnace_heating_capacity_at_design_mbh                                                         55
+Furnace_heating_size_factor                                                              1.530413
+Furnace_passes_heating_threshold_after_cap                                                   True
+new_AC_sz                                                                                      36
+AC_capacity_at_cooling_design_mbh                                                       33.986915
+AC_cooling_size_factor                                                                   1.534931
+AC_passes_cooling_threshold                                                                  True
+new_HP_CS_sz                                                                                   36
+HP_CS_capacity_at_cooling_design_mbh                                                    34.632272
+HP_CS_cooling_size_factor                                                                1.564077
+HP_CS_passes_cooling_threshold                                                               True
+new_HP_HS_sz                                                                                   60
+HP_HS_heating_capacity_at_design_mbh                                                    24.002817
+HP_HS_heating_size_factor                                                                0.667895
+HP_HS_passes_heating_threshold_after_cap                                                    False
+new_ccASHP_sz                                                                                  60
+ccASHP_heating_capacity_at_design_mbh                                                     34.7875
+ccASHP_cooling_capacity_at_design_mbh                                                   52.352771
+ccASHP_heating_size_factor                                                               0.967986
+ccASHP_cooling_size_factor                                                               2.364378
+ccASHP_passes_heating_threshold_after_cap                                                   False
+ccASHP_passes_cooling_threshold_after_cap                                                    True
+new_COPKing_sz                                                                               60.0
+COPKing_heating_capacity_at_design_mbh                                                  30.151687
+COPKing_cooling_capacity_at_design_mbh                                                  62.897811
+COPKing_heating_size_factor                                                              0.838991
+COPKing_cooling_size_factor                                                              2.840617
+COPKing_passes_heating_threshold_after_cap                                                  False
+COPKing_passes_cooling_threshold_after_cap                                                   True
+new_MildMaster_sz                                                                            60.0
+MildMaster_heating_capacity_at_design_mbh                                               26.127414
+MildMaster_cooling_capacity_at_design_mbh                                               63.986796
+MildMaster_heating_size_factor                                                           0.727013
+MildMaster_cooling_size_factor                                                           2.889798
+MildMaster_passes_heating_threshold_after_cap                                               False
+MildMaster_passes_cooling_threshold_after_cap                                                True
+====================================================================================================
+update_input_files_summary.csv | 1800sqft
+shape: (26, 28)
+columns: ['Input File', 'Output File', 'Weather Prefix', 'Building Vintage/Year', 'Building Size (sqft)', 'Drybulb Source Column', 'Wetbulb Source Column', 'RH Source Column', 'Polynomial Coefficient Source', 'Selected Combined Load Fit Type', 'Selected Combined Load Fit Method', 'Selected Combined Load Fit Name', 'Selected Combined Load Fit R2', 'Two-Piece Fit Applied to All Cases', 'Heating Branch R2', 'Total Cooling Branch R2', 'Heating Branch Load at 60F (MBH)', 'Cooling Branch Load at 60F (MBH)', 'Heating Branch Coefficient Power 3', 'Heating Branch Coefficient Power 2', 'Heating Branch Coefficient Power 1', 'Heating Branch Coefficient Power 0', 'Cooling Branch Coefficient Power 2', 'Cooling Branch Coefficient Power 1', 'Cooling Branch Coefficient Power 0', 'Rows Updated', 'Status', 'Error']
+                                                                                                                                                              6
+Input File                                                                                                                             Chicago_IL_2022_1980.csv
+Output File                                                                                      Updated_Input_Files\1800sqft\Chicago_IL_2022_1980_1800sqft.csv
+Weather Prefix                                                                                                                                          Chicago
+Building Vintage/Year                                                                                                                                      1980
+Building Size (sqft)                                                                                                                                       1800
+Drybulb Source Column                                                                                                                         Chicago_drybulb_f
+Wetbulb Source Column                                                                                                                         Chicago_wetbulb_f
+RH Source Column                                                                                                                             Chicago_RH_percent
+Polynomial Coefficient Source                                                            Energy Simulation\Load_Fit_Results_All_Sizes\all_files_fit_summary.csv
+Selected Combined Load Fit Type                                                                                                             two_piece_all_cases
+Selected Combined Load Fit Method                                                                            Two-piece combined-load fit - applied to all cases
+Selected Combined Load Fit Name     Combined Load from delivered heating/total cooling vs OAT - piecewise fallback: heating 3rd order + total cooling 2nd order
+Selected Combined Load Fit R2                                                                                                                          0.868625
+Two-Piece Fit Applied to All Cases                                                                                                                         True
+Heating Branch R2                                                                                                                                      0.892415
+Total Cooling Branch R2                                                                                                                                0.643909
+Heating Branch Load at 60F (MBH)                                                                                                                           -0.0
+Cooling Branch Load at 60F (MBH)                                                                                                                           -0.0
+Heating Branch Coefficient Power 3                                                                                                                     0.000015
+Heating Branch Coefficient Power 2                                                                                                                     0.000386
+Heating Branch Coefficient Power 1                                                                                                                    -0.553657
+Heating Branch Coefficient Power 0                                                                                                                    28.615051
+Cooling Branch Coefficient Power 2                                                                                                                     0.009828
+Cooling Branch Coefficient Power 1                                                                                                                    -0.947229
+Cooling Branch Coefficient Power 0                                                                                                                    21.451203
+Rows Updated                                                                                                                                               8760
+Status                                                                                                                                                       OK
+Error                                                                                                                                                       NaN
+====================================================================================================
+C:\Users\TAhsan\OneDrive - Institute of Gas Technology\23433 Res Space Heating Tool - Phase 2 - Documents\General\Application Development\Phase 2\23433\Site_Input\Chicago_IL_2022_1980.csv
+(8760, 8)
+   Hour      Time  OAT, F  Load, MBH   SH, MBH  SC, MBH  SH, MBH.1  SC, MBH.1
+0     1  12:00 AM   42.08   6.215403  6.215403      0.0   6.215403        NaN
+1     2   1:00 AM   41.00   6.728419  6.728419      0.0   6.728419        NaN
+2     3   2:00 AM   41.00   6.728419  6.728419      0.0   6.728419        NaN
+====================================================================================================
+C:\Users\TAhsan\OneDrive - Institute of Gas Technology\23433 Res Space Heating Tool - Phase 2 - Documents\General\Application Development\Phase 2\23433\Updated_Input_Files\Chicago_IL_2022_1980.csv
+(8760, 8)
+   Hour      Time  OAT, F   OATwb, F         RH  Load, MBH   SH, MBH  SC, MBH
+0     1  12:00 AM   42.08  40.634419  88.798151   6.218950  6.218950      0.0
+1     2   1:00 AM   41.00  39.582808  88.746740   6.731735  6.731735      0.0
+2     3   2:00 AM   41.00  39.582808  88.746740   6.731735  6.731735      0.0
+====================================================================================================
+C:\Users\TAhsan\OneDrive - Institute of Gas Technology\23433 Res Space Heating Tool - Phase 2 - Documents\General\Application Development\Phase 2\23433\Updated_Input_Files\1800sqft\Chicago_IL_2022_1980_1800sqft.csv
+(8760, 9)
+   Hour      Time  Building Size (sqft)  OAT, F   OATwb, F         RH  Load, MBH   SH, MBH  SC, MBH
+0     1  12:00 AM                  1800   42.08  40.634419  88.798151   7.109840  7.109840      0.0
+1     2   1:00 AM                  1800   41.00  39.582808  88.746740   7.589942  7.589942      0.0
+2     3   2:00 AM                  1800   41.00  39.582808  88.746740   7.589942  7.589942      0.0
+weather first cols: ['datetime', 'Bend_drybulb_c', 'Bend_drybulb_f', 'Bend_dewpoint_c', 'Bend_dewpoint_f', 'Bend_RH_percent']
+weather chicago cols: ['datetime', 'Chicago_drybulb_c', 'Chicago_drybulb_f', 'Chicago_dewpoint_c', 'Chicago_dewpoint_f', 'Chicago_RH_percent', 'Chicago_wetbulb_c', 'Chicago_wetbulb_f']

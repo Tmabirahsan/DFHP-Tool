@@ -1,0 +1,236 @@
+﻿=== Table 1 Chicago ===
+Table 1 columns: ['Site_Name', 'Location', 'Vintage_Year', 'Floor_Area_sqft', 'Furnace_Type', 'Furnace_AFUE_pct', 'Furnace_Size_MBH', 'Hybrid_Type', 'HP_Type', 'HP_Size_MBH', 'Control_Type', 'Switchover_Temperature_F', 'Analysis_Period_Years', 'Furnace_Installed_Cost_USD', 'AC_Installed_Cost_USD', 'HP_Installed_Cost_USD', 'Total_Installed_Cost_USD', 'Annual_HP_Heating_Electricity_kWh', 'Annual_Furnace_Electricity_kWh', 'Annual_Cooling_Electricity_kWh', 'Annual_Total_Electricity_kWh', 'Annual_Gas_kBtu', 'Annual_Total_Energy_kBtu', 'Annual_Electric_Emissions_lbs_CO2', 'Annual_Gas_Emissions_lbs_CO2', 'Annual_Total_Emissions_lbs_CO2', 'HP_Heating_Hours', 'Furnace_Heating_Hours', 'HP_Available_Full_Load_Heating_Hours', 'Seasonal_Heating_Site_Efficiency', 'Seasonal_Cooling_COP', 'Peak_Hourly_Total_Electricity_Demand_kW', 'Peak_Hourly_Heating_Electricity_Demand_kW', 'Peak_Hourly_Total_Gas_Demand_kBtuh']
+    Control_Type Furnace_Type  Furnace_AFUE_pct Hybrid_Type     HP_Type  Switchover_Temperature_F  Annual_Total_Electricity_kWh  Annual_Gas_kBtu  Annual_Electric_Emissions_lbs_CO2  Annual_Gas_Emissions_lbs_CO2  Total_Installed_Cost_USD
+Fixed Switchover     AFUE-80%              80.0        HYB1       CS HP                      35.0                   4128.066903      49256.93847                        5030.344520                   5745.821872               9761.137544
+Fixed Switchover     AFUE-80%              80.0        HYB1       CS HP                      40.0                   3358.545419      61240.30134                        4163.045308                   7143.681151               9761.137544
+Fixed Switchover     AFUE-80%              80.0        HYB1       CS HP                      45.0                   3006.347581      67091.71868                        3756.755524                   7826.248984               9761.137544
+Fixed Switchover     AFUE-80%              80.0        HYB2       HS HP                      30.0                   5716.049538      39479.78114                        6909.326135                   4605.316471              11395.240400
+Fixed Switchover     AFUE-80%              80.0        HYB2       HS HP                      35.0                   4881.700084      49256.93847                        5931.068168                   5745.821872              11395.240400
+Fixed Switchover     AFUE-80%              80.0        HYB2       HS HP                      40.0                   3854.687075      61240.30134                        4773.589229                   7143.681151              11395.240400
+Fixed Switchover     AFUE-80%              80.0        HYB2       HS HP                      45.0                   3386.426445      67091.71868                        4233.407517                   7826.248984              11395.240400
+Fixed Switchover     AFUE-80%              80.0        HYB3      ccASHP                      20.0                   6184.241526      23870.56372                        7467.726210                   2784.501258              14649.456850
+Fixed Switchover     AFUE-80%              80.0        HYB3      ccASHP                      30.0                   5126.142299      39479.78114                        6190.166994                   4605.316471              14649.456850
+Fixed Switchover     AFUE-80%              80.0        HYB3      ccASHP                      35.0                   4555.091243      49256.93847                        5520.148186                   5745.821872              14649.456850
+Fixed Switchover     AFUE-80%              80.0        HYB3      ccASHP                      40.0                   3834.557620      61240.30134                        4708.815394                   7143.681151              14649.456850
+Fixed Switchover     AFUE-80%              80.0        HYB4    COP King                      20.0                   5189.132430      23870.56372                        6229.580310                   2784.501258              16782.118380
+Fixed Switchover     AFUE-80%              80.0        HYB4    COP King                      30.0                   4482.566239      39479.78114                        5376.655796                   4605.316471              16782.118380
+Fixed Switchover     AFUE-80%              80.0        HYB4    COP King                      35.0                   4068.041004      49256.93847                        4890.531328                   5745.821872              16782.118380
+Fixed Switchover     AFUE-80%              80.0        HYB4    COP King                      40.0                   3506.951997      61240.30134                        4258.003438                   7143.681151              16782.118380
+Fixed Switchover     AFUE-80%              80.0        HYB5 Mild Master                      20.0                   5821.071371      23870.56372                        7034.774815                   2784.501258              15203.919920
+Fixed Switchover     AFUE-80%              80.0        HYB5 Mild Master                      30.0                   4967.658067      39479.78114                        6004.418174                   4605.316471              15203.919920
+Fixed Switchover     AFUE-80%              80.0        HYB5 Mild Master                      35.0                   4473.719535      49256.93847                        5425.113843                   5745.821872              15203.919920
+Fixed Switchover     AFUE-80%              80.0        HYB5 Mild Master                      40.0                   3872.188626      61240.30134                        4747.266076                   7143.681151              15203.919920
+Fixed Switchover     AFUE-90%              90.0        HYB1       CS HP                      35.0                   4062.991397      43470.60337                        4951.934691                   5070.845883              10193.637540
+Fixed Switchover     AFUE-90%              90.0        HYB1       CS HP                      40.0                   3277.916744      54076.40121                        4067.106692                   6308.012202              10193.637540
+Fixed Switchover     AFUE-90%              90.0        HYB1       CS HP                      45.0                   2918.178956      59260.49160                        3652.116110                   6912.736346              10193.637540
+Fixed Switchover     AFUE-90%              90.0        HYB2       HS HP                      30.0                   5663.746656      34825.78130                        6845.891993                   4062.427388              11827.740400
+Fixed Switchover     AFUE-90%              90.0        HYB2       HS HP                      35.0                   4816.624577      43470.60337                        5852.658339                   5070.845883              11827.740400
+Fixed Switchover     AFUE-90%              90.0        HYB2       HS HP                      40.0                   3774.058400      54076.40121                        4677.650613                   6308.012202              11827.740400
+Fixed Switchover     AFUE-90%              90.0        HYB2       HS HP                      45.0                   3298.257820      59260.49160                        4128.768102                   6912.736346              11827.740400
+Fixed Switchover     AFUE-90%              90.0        HYB3      ccASHP                      20.0                   6152.489458      21041.32736                        7429.107132                   2454.470837              15081.956850
+Fixed Switchover     AFUE-90%              90.0        HYB3      ccASHP                      30.0                   5073.839416      34825.78130                        6126.732852                   4062.427388              15081.956850
+Fixed Switchover     AFUE-90%              90.0        HYB3      ccASHP                      35.0                   4490.015737      43470.60337                        5441.738357                   5070.845883              15081.956850
+Fixed Switchover     AFUE-90%              90.0        HYB3      ccASHP                      40.0                   3753.928944      54076.40121                        4612.876778                   6308.012202              15081.956850
+Fixed Switchover     AFUE-90%              90.0        HYB4    COP King                      20.0                   5157.380362      21041.32736                        6190.961232                   2454.470837              17214.618380
+Fixed Switchover     AFUE-90%              90.0        HYB4    COP King                      30.0                   4430.263357      34825.78130                        5313.221654                   4062.427388              17214.618380
+Fixed Switchover     AFUE-90%              90.0        HYB4    COP King                      35.0                   4002.965498      43470.60337                        4812.121500                   5070.845883              17214.618380
+Fixed Switchover     AFUE-90%              90.0        HYB4    COP King                      40.0                   3426.323322      54076.40121                        4162.064821                   6308.012202              17214.618380
+Fixed Switchover     AFUE-90%              90.0        HYB5 Mild Master                      20.0                   5789.319303      21041.32736                        6996.155737                   2454.470837              15636.419920
+Fixed Switchover     AFUE-90%              90.0        HYB5 Mild Master                      30.0                   4915.355184      34825.78130                        5940.984032                   4062.427388              15636.419920
+Fixed Switchover     AFUE-90%              90.0        HYB5 Mild Master                      35.0                   4408.644028      43470.60337                        5346.704014                   5070.845883              15636.419920
+Fixed Switchover     AFUE-90%              90.0        HYB5 Mild Master                      40.0                   3791.559951      54076.40121                        4651.327460                   6308.012202              15636.419920
+Fixed Switchover     AFUE-95%              95.0        HYB1       CS HP                      35.0                   4035.667422      41038.99330                        4919.012710                   4787.198568              10409.887540
+Fixed Switchover     AFUE-95%              95.0        HYB1       CS HP                      40.0                   3244.049817      51065.10456                        4026.810652                   5956.744447              10409.887540
+Fixed Switchover     AFUE-95%              95.0        HYB1       CS HP                      45.0                   2881.138907      55968.30881                        3608.158421                   6528.703223              10409.887540
+Fixed Switchover     AFUE-95%              95.0        HYB2       HS HP                      30.0                   5641.793424      32870.51299                        6819.267121                   3834.345341              12043.990400
+Fixed Switchover     AFUE-95%              95.0        HYB2       HS HP                      35.0                   4789.300602      41038.99330                        5819.736359                   4787.198568              12043.990400
+Fixed Switchover     AFUE-95%              95.0        HYB2       HS HP                      40.0                   3740.191473      51065.10456                        4637.354573                   5956.744447              12043.990400
+Fixed Switchover     AFUE-95%              95.0        HYB2       HS HP                      45.0                   3261.217771      55968.30881                        4084.810414                   6528.703223              12043.990400
+Fixed Switchover     AFUE-95%              95.0        HYB3      ccASHP                      20.0                   6139.170933      19853.27051                        7412.908659                   2315.884005              15298.206850
+Fixed Switchover     AFUE-95%              95.0        HYB3      ccASHP                      30.0                   5051.886185      32870.51299                        6100.107979                   3834.345341              15298.206850
+Fixed Switchover     AFUE-95%              95.0        HYB3      ccASHP                      35.0                   4462.691762      41038.99330                        5408.816377                   4787.198568              15298.206850
+Fixed Switchover     AFUE-95%              95.0        HYB3      ccASHP                      40.0                   3720.062017      51065.10456                        4572.580738                   5956.744447              15298.206850
+Fixed Switchover     AFUE-95%              95.0        HYB4    COP King                      20.0                   5144.061838      19853.27051                        6174.762760                   2315.884005              17430.868380
+Fixed Switchover     AFUE-95%              95.0        HYB4    COP King                      30.0                   4408.310125      32870.51299                        5286.596782                   3834.345341              17430.868380
+Fixed Switchover     AFUE-95%              95.0        HYB4    COP King                      35.0                   3975.641523      41038.99330                        4779.199519                   4787.198568              17430.868380
+Fixed Switchover     AFUE-95%              95.0        HYB4    COP King                      40.0                   3392.456395      51065.10456                        4121.768781                   5956.744447              17430.868380
+Fixed Switchover     AFUE-95%              95.0        HYB5 Mild Master                      20.0                   5776.000779      19853.27051                        6979.957264                   2315.884005              15852.669920
+Fixed Switchover     AFUE-95%              95.0        HYB5 Mild Master                      30.0                   4893.401953      32870.51299                        5914.359159                   3834.345341              15852.669920
+Fixed Switchover     AFUE-95%              95.0        HYB5 Mild Master                      35.0                   4381.320053      41038.99330                        5313.782033                   4787.198568              15852.669920
+Fixed Switchover     AFUE-95%              95.0        HYB5 Mild Master                      40.0                   3757.693024      51065.10456                        4611.031420                   5956.744447              15852.669920
+     Single Unit     AFUE-80%              80.0         NaN         NaN                       NaN                   2404.684019      73775.26187                        3044.816172                   8605.884297               9263.784062
+     Single Unit     AFUE-90%              90.0         NaN         NaN                       NaN                   2307.992941      65190.22605                        2930.425157                   7604.439869               9696.284062
+     Single Unit     AFUE-95%              95.0         NaN         NaN                       NaN                   2267.365130      61580.68729                        2882.362263                   7183.387173               9912.534062
+     Single Unit          NaN               NaN         NaN    COP King                       NaN                   6710.935672          0.00000                        8088.690093                      0.000000              13529.615380
+     Single Unit          NaN               NaN         NaN       HS HP                       NaN                  10227.693140          0.00000                       12413.361670                      0.000000               8142.737402
+     Single Unit          NaN               NaN         NaN Mild Master                       NaN                   7579.168245          0.00000                        9185.109739                      0.000000              11951.416920
+     Single Unit          NaN               NaN         NaN      ccASHP                       NaN                   8354.313251          0.00000                       10117.526170                      0.000000              11396.953850
+
+=== Table 2 Chicago ===
+Table 2 columns: ['Site_Name', 'Location', 'Vintage_Year', 'Floor_Area_sqft', 'Furnace_Type', 'Furnace_AFUE_pct', 'Furnace_Size_MBH', 'Hybrid_Type', 'HP_Type', 'HP_Size_MBH', 'Control_Type', 'Electricity_to_Gas_Price_Ratio', 'Analysis_Period_Years', 'Furnace_Installed_Cost_USD', 'AC_Installed_Cost_USD', 'HP_Installed_Cost_USD', 'Total_Installed_Cost_USD', 'Annual_HP_Heating_Electricity_kWh', 'Annual_Furnace_Electricity_kWh', 'Annual_Cooling_Electricity_kWh', 'Annual_Total_Electricity_kWh', 'Annual_Gas_kBtu', 'Annual_Total_Energy_kBtu', 'Annual_Electric_Emissions_lbs_CO2', 'Annual_Gas_Emissions_lbs_CO2', 'Annual_Total_Emissions_lbs_CO2', 'HP_Heating_Hours', 'Furnace_Heating_Hours', 'HP_Available_Full_Load_Heating_Hours', 'Seasonal_Heating_Site_Efficiency', 'Seasonal_Cooling_COP', 'Peak_Hourly_Total_Electricity_Demand_kW', 'Peak_Hourly_Heating_Electricity_Demand_kW', 'Peak_Hourly_Total_Gas_Demand_kBtuh']
+Chicago Table 2 rows: 360  ratio range: 1.5 - 10.0
+Hybrid_Type  Electricity_to_Gas_Price_Ratio  Annual_Total_Electricity_kWh  Annual_Gas_kBtu  Annual_Electric_Emissions_lbs_CO2  Annual_Gas_Emissions_lbs_CO2  Total_Installed_Cost_USD
+       HYB1                            2.50                   6267.477120     16213.612164                        7551.610291                   1891.317859              10409.887544
+       HYB1                            2.75                   6262.481490     16260.316157                        7545.829703                   1896.765880              10409.887544
+       HYB1                            3.00                   5722.408685     21638.461966                        6942.030379                   2524.126588              10409.887544
+       HYB1                            3.25                   5099.793577     28253.065052                        6186.835054                   3295.720038              10409.887544
+       HYB1                            3.50                   4497.152523     35135.300478                        5467.381489                   4098.532801              10409.887544
+       HYB4                            2.50                   5976.625230      3918.567422                        7236.678121                    457.100890              17430.868385
+       HYB4                            2.75                   5976.625230      3918.567422                        7236.678121                    457.100890              17430.868385
+       HYB4                            3.00                   5812.224044      5500.300309                        7037.586417                    641.610031              17430.868385
+       HYB4                            3.25                   5726.621619      6390.726470                        6936.365887                    745.478243              17430.868385
+       HYB4                            3.50                   5534.637252      8591.389787                        6702.821856                   1002.185619              17430.868385
+
+=== Installed costs across tables ===
+Hybrid AFUE | T1 cost | T2 cost | T3 cost
+HYB1 80 | 9761.137544 | 9761.137544 | 9761.137544
+HYB1 90 | 10193.63754 | 10193.637544 | 10193.637544
+HYB1 95 | 10409.88754 | 10409.887544 | 10409.887544
+HYB2 80 | 11395.2404 | 11395.240402 | 11395.240402
+HYB2 90 | 11827.7404 | 11827.740402 | 11827.740402
+HYB2 95 | 12043.9904 | 12043.990402 | 12043.990402
+HYB3 80 | 14649.45685 | 14649.45684615385 | 14649.45684615385
+HYB3 90 | 15081.95685 | 15081.95684615385 | 15081.95684615385
+HYB3 95 | 15298.20685 | 15298.20684615385 | 15298.20684615385
+HYB4 80 | 16782.11838 | 16782.118384615384 | 16782.118384615384
+HYB4 90 | 17214.61838 | 17214.618384615384 | 17214.618384615384
+HYB4 95 | 17430.86838 | 17430.868384615384 | 17430.868384615384
+HYB5 80 | 15203.91992 | 15203.919923076925 | 15203.919923076925
+HYB5 90 | 15636.41992 | 15636.419923076925 | 15636.419923076925
+HYB5 95 | 15852.66992 | 15852.669923076925 | 15852.669923076925
+
+=== Tool validation CSVs ===
+annual_results columns: ['Case_ID', 'Strategy', 'Hybrid_Type', 'Furnace_AFUE_pct', 'HP_Type', 'Switchover_Temperature_F', 'Location', 'Vintage_Year', 'Floor_Area_sqft', 'Year', 'Annual_Electricity_kWh', 'Annual_Gas_kBtu', 'Annual_Gas_therm', 'Peak_Hourly_Total_Electricity_Demand_kW', 'Peak_Hourly_Heating_Electricity_Demand_kW', 'Electricity_Price_USD_kWh', 'Gas_Price_USD_therm', 'Electricity_Gas_Price_Ratio', 'Grid_MOER_Multiplier', 'Annual_Electricity_Cost_USD', 'Annual_Gas_Cost_USD', 'Annual_Total_Energy_Cost_USD', 'Annual_Electric_Emissions_lbs', 'Annual_Gas_Emissions_lbs', 'Annual_Total_Emissions_lbs', 'Annual_Total_Emissions_metric_ton', 'Installed_Cost_USD', 'Lookup_Method']
+annual_results buildings:
+      Location  Vintage_Year  Floor_Area_sqft
+Los Angeles CA        1980.0           2400.0
+           NaN           NaN              NaN
+annual_results year-1 prices:  Electricity_Price_USD_kWh  Gas_Price_USD_therm  Electricity_Gas_Price_Ratio
+                      0.28                 1.38                      5.94637
+annual_results year-15 prices / multiplier:  Electricity_Price_USD_kWh  Gas_Price_USD_therm  Grid_MOER_Multiplier
+                  0.423525             1.586274              0.487675
+annual rows: 1414  cases: 94
+lifecycle buildings:
+      Location  Vintage_Year  Floor_Area_sqft
+Los Angeles CA          1980             2400
+lifecycle rows: 94  columns: ['Case_ID', 'Strategy', 'Hybrid_Type', 'Furnace_AFUE_pct', 'HP_Type', 'Switchover_Temperature_F', 'Location', 'Vintage_Year', 'Floor_Area_sqft', 'Installed_Cost_USD', 'Total_15yr_Electricity_kWh', 'Total_15yr_Gas_therm', 'Total_15yr_Gas_kBtu', 'Total_15yr_Electricity_Cost_USD', 'Total_15yr_Gas_Cost_USD', 'Total_15yr_Total_Energy_Cost_USD', 'Total_15yr_Electric_Emissions_lbs', 'Total_15yr_Gas_Emissions_lbs', 'Total_15yr_Total_Emissions_lbs', 'Total_15yr_Total_Emissions_metric_ton', 'Max_15yr_Peak_Hourly_Total_Electricity_Demand_kW', 'Max_15yr_Peak_Hourly_Heating_Electricity_Demand_kW', 'Total_15yr_Undiscounted_Cost_Including_Installed_USD', '15yr_Cost_Savings_vs_Baseline_USD', '15yr_Emission_Reduction_vs_Baseline_lbs', 'Baseline_Case_ID']
+                        Case_ID  Installed_Cost_USD  Total_15yr_Total_Energy_Cost_USD  Total_15yr_Total_Emissions_lbs  15yr_Cost_Savings_vs_Baseline_USD
+           Furnace+AC | AFUE-80         8674.618824                      14430.691451                    40102.098249                           0.000000
+           Furnace+AC | AFUE-90         9107.118824                      14247.446569                    38872.438802                        -249.255118
+           Furnace+AC | AFUE-95         9323.368824                      14170.302026                    38354.757887                        -388.360575
+    HYB1 | AFUE-80 | Smart Cost         8847.336115                      15454.584365                    42434.512921                       -1196.610205
+    HYB1 | AFUE-90 | Smart Cost         9279.836115                      15271.320252                    41206.859890                       -1445.846092
+    HYB1 | AFUE-95 | Smart Cost         9496.086115                      15194.175707                    40689.178979                       -1584.951547
+    HYB2 | AFUE-80 | Smart Cost         8847.336115                      15454.565134                    42436.519335                       -1196.590974
+    HYB2 | AFUE-90 | Smart Cost         9279.836115                      15271.320252                    41206.859890                       -1445.846092
+    HYB2 | AFUE-95 | Smart Cost         9496.086115                      15194.175707                    40689.178979                       -1584.951547
+    HYB3 | AFUE-80 | Smart Cost        12466.534538                      14252.206028                    39103.206004                       -3613.430291
+    HYB3 | AFUE-90 | Smart Cost        12899.034538                      14076.474624                    38400.126075                       -3870.198888
+    HYB3 | AFUE-95 | Smart Cost        13115.284538                      13999.488832                    37959.200698                       -4009.463096
+    HYB4 | AFUE-80 | Smart Cost        14359.214538                       9916.860216                    28331.856881                       -1170.764479
+    HYB4 | AFUE-90 | Smart Cost        14791.714538                       9765.519270                    27779.471172                       -1451.923534
+    HYB4 | AFUE-95 | Smart Cost        15007.964538                       9697.661982                    27553.267405                       -1600.316246
+    HYB5 | AFUE-80 | Smart Cost        12916.689000                      12260.201184                    33070.807817                       -2071.579909
+    HYB5 | AFUE-90 | Smart Cost        13349.189000                      12121.729301                    32821.141575                       -2365.608026
+    HYB5 | AFUE-95 | Smart Cost        13565.439000                      12056.991716                    32726.424737                       -2517.120441
+HYB1 | AFUE-80 | Smart Emission         8847.336115                      16246.602665                    37101.394551                       -1988.628505
+HYB1 | AFUE-90 | Smart Emission         9279.836115                      16245.017421                    37100.833811                       -2419.543261
+HYB1 | AFUE-95 | Smart Emission         9496.086115                      16240.287822                    37098.965412                       -2631.063662
+HYB2 | AFUE-80 | Smart Emission         8847.336115                      16494.370945                    37675.156211                       -2236.396785
+HYB2 | AFUE-90 | Smart Emission         9279.836115                      16478.113338                    37668.058486                       -2652.639178
+HYB2 | AFUE-95 | Smart Emission         9496.086115                      16455.392711                    37656.154418                       -2846.168551
+HYB3 | AFUE-80 | Smart Emission        12466.534538                      15038.363908                    34811.893387                       -4399.588172
+HYB3 | AFUE-90 | Smart Emission        12899.034538                      14937.278925                    34680.051953                       -4731.003188
+HYB3 | AFUE-95 | Smart Emission        13115.284538                      14880.559975                    34610.328731                       -4890.534238
+HYB4 | AFUE-80 | Smart Emission        14359.214538                      10739.902680                    25583.109772                       -1993.806944
+HYB4 | AFUE-90 | Smart Emission        14791.714538                      10554.539470                    25319.821591                       -2240.943733
+HYB4 | AFUE-95 | Smart Emission        15007.964538                      10467.783069                    25189.055127                       -2370.437332
+HYB5 | AFUE-80 | Smart Emission        12916.689000                      12958.091892                    30156.330940                       -2769.470617
+HYB5 | AFUE-90 | Smart Emission        13349.189000                      12828.245927                    29990.343021                       -3072.124652
+HYB5 | AFUE-95 | Smart Emission        13565.439000                      12761.466878                    29904.814832                       -3221.595603
+annual vs lifecycle cost max abs diff: 1.4219222066458315e-06  missing: 0
+Lookup_Method
+Table1 exact; grid scaled             960
+Table2 interpolated; grid scaled      225
+Table3 exact; already decarbonized    225
+
+=== Validation workbooks ===
+--- Validation summary.xlsx / Overview (10x3)
+A1=Zip code | B1=60018
+A2=Location used | B2=Chicago | C2=Los Angeles
+A3=Price setting | B3=Original
+A4=Emission setting | B4=Original
+A5=Baseline | B5=95%AFUE
+A6=Tab 1 | B6=Yes
+A7=Tab 2
+A8=Tab 3
+A9=Tab 4
+A10=Tab 5
+--- Validation summary.xlsx / 1 Setup (4x3)
+A1=Item | B1=Value | C1=Comment
+A2=Grid Carbon Intensity | B2=1217 lbs CO2/MWh | C2=How this number is calaulated? The averaged grid intensity is 1204.
+A3=ZIP CODE | C3=It does not include all the zip locations.
+A4=Electricity and gas price | C4=Different from our original model. (How they get the default number?)
+--- Validation summary.xlsx / 2 Technology Comparison (8x3)
+A1=Item | B1=Value | C1=Comment
+A2=Premium Hybrid | B2=no values | C2=We decided to remove this option.
+A3=Heat pump only cost | C3=What are the baseline assumption for the installation cost? Previously we assume only the AC reaches its life and needs to be replaced, but we also consider the incremental cost for new furnace. So it is a bit confusing here.
+A4=DFUE | B4=no values | C4=We have calculated the seasonal heating and cooling efficiency.
+A5=Peak electricity demand | C5=This is the total electricity demand. Do we want to show the heating electricity demand?
+A6=Data for High-COP Cold Climate Hybrid - Lowest bill | C6=The data was a little different from my modelled data. It makes sense since it use lookup table and interpolation.
+A7=STEP 2 | C7=There should not be any control strategies for furnace and heat pump only case.
+A8=STEP 2 | C8=Fixed Switchover should not have 30F for Economiy Hybrid.
+--- Validation summary.xlsx / 3 Market Potential (4x3)
+A1=Item | B1=Value | C1=Comment
+A2=STEP 1 | C2=Not all the technologies are included here
+A3=STEP 3 | C3=CO2 ton round up too much? 1.6k --> 2k (Economy Hybrid . Clean Grid) Not always like this. When CO2 reduction is less than 1k, it is fine.
+A4=STEP 3 | C4=Cost per ton CO2 reduced - definition: Is the 15 yr from the first year when the program starts or when each equipment is installed?
+--- Validation summary.xlsx / 4 Lifecycle Analysis (3x3)
+A1=Item | B1=Value | C1=Comment
+A2=Input - Selected Tech | C2=How to change the fixed switchover temperature
+A3=SETP 3 | C3=How the energy split is calculated? It seems different from my calculation. By cost, I got 44% of elec for HYB1-cost+95 (Chicago, 1980, 1800) at 1%, 1%, and -5%.
+--- Validation summary.xlsx / 5 Lifecycle Analysis (10x3)
+A1=Item | B1=Value | C1=Comment
+A2=3 Cost Crossover and Emission crossover | C2=Removed?
+A3=2. Installed Cost | C3=Should this be incremental installed cost?
+A4=3. incremental cost | C4=Should this be incremental installed cost?
+A5=Annual | C5=Should we say 1st year annual summary?
+A6=3. Tipping point | C6=What is this tipping point?
+A7=5. Market Potential | C7=It seems like the market potential does not consider the price escalation and grid decarbonization.
+A8=1. Scenario Summary | C8=STRATEGY ROW has decarbonization rate but the price do not ave escalation rate.
+A9=2 and 7 | C9=Most of the data is duplicated
+A10=7 | C10=What is cost cross?
+--- Validation summary_Meng.xlsx / 1 Setup (4x3)
+A1=Item | B1=Value | C1=Comment
+A2=Grid Carbon Intensity | B2=1217 lbs CO2/MWh | C2=How this number is calaulated? The averaged grid intensity is 1204.
+A3=ZIP CODE | C3=It does not include all the zip locations.
+A4=Electricity and gas price | C4=Different from our original model. (How they get the default number?)
+--- Validation summary_Meng.xlsx / 2 Technology Comparison (8x3)
+A1=Item | B1=Value | C1=Comment
+A2=Premium Hybrid | B2=no values | C2=We decided to remove this option.
+A3=Heat pump only cost | C3=What are the baseline assumption for the installation cost? Previously we assume only the AC reaches its life and needs to be replaced, but we also consider the incremental cost for new furnace. So it is a bit confusing here.
+A4=DFUE | B4=no values | C4=We have calculated the seasonal heating and cooling efficiency.
+A5=Peak electricity demand | C5=This is the total electricity demand. Do we want to show the heating electricity demand?
+A6=Data for High-COP Cold Climate Hybrid - Lowest bill | C6=The data was a little different from my modelled data. It makes sense since it use lookup table and interpolation.
+A7=STEP 2 | C7=There should not be any control strategies for furnace and heat pump only case.
+A8=STEP 2 | C8=Fixed Switchover should not have 30F for Economiy Hybrid.
+--- Validation summary_Meng.xlsx / 3 Market Potential (4x3)
+A1=Item | B1=Value | C1=Comment
+A2=STEP 1 | C2=Not all the technologies are included here
+A3=STEP 3 | C3=CO2 ton round up too much? 1.6k --> 2k (Economy Hybrid . Clean Grid) Not always like this. When CO2 reduction is less than 1k, it is fine.
+A4=STEP 3 | C4=Cost per ton CO2 reduced - definition: Is the 15 yr from the first year when the program starts or when each equipment is installed?
+--- Validation summary_Meng.xlsx / 4 Lifecycle Analysis (3x3)
+A1=Item | B1=Value | C1=Comment
+A2=Input - Selected Tech | C2=How to change the fixed switchover temperature
+A3=SETP 3 | C3=How the energy split is calculated? It seems different from my calculation. By cost, I got 44% of elec for HYB1-cost+95 (Chicago, 1980, 1800) at 1%, 1%, and -5%.
+--- Validation summary_Meng.xlsx / 5 Lifecycle Analysis (10x3)
+A1=Item | B1=Value | C1=Comment
+A2=3 Cost Crossover and Emission crossover | C2=Removed?
+A3=2. Installed Cost | C3=Should this be incremental installed cost?
+A4=3. incremental cost | C4=Should this be incremental installed cost?
+A5=Annual | C5=Should we say 1st year annual summary?
+A6=3. Tipping point | C6=What is this tipping point?
+A7=5. Market Potential | C7=It seems like the market potential does not consider the price escalation and grid decarbonization.
+A8=1. Scenario Summary | C8=STRATEGY ROW has decarbonization rate but the price do not ave escalation rate.
+A9=2 and 7 | C9=Most of the data is duplicated
+A10=7 | C10=What is cost cross?

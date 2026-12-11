@@ -1,0 +1,2 @@
+location_file,location,year,raw_rows,expected_hourly_rows,cleaned_rows,missing_hours_added,duplicate_timestamps,extra_hours_outside_year,original_9999_values,rows_with_any_9999_value,leading_rows_filled_from_next,remaining_na_after_cleaning,invalid_dewpoint_after_cleaning,cleaned_csv,report_txt,status,error
+Chicago_725300-94846-2022,Chicago,2022,8760,8760,8760,0,0,0,13300,0,6,0,0,Weather_Cleaned\Chicago_725300-94846-2022_cleaned.csv,Weather_Cleaned\Chicago_725300-94846-2022_cleaned_report.txt,success,

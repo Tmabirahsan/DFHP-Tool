@@ -1,0 +1,4 @@
+{
+    // Run each Python script from its own folder, so relative names like "Weather" are found
+    "python.terminal.executeInFileDir": true
+}

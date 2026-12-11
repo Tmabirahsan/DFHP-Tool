@@ -1,0 +1,62 @@
+ISD-Lite Cleaning Report
+========================
+Input file: Weather\Chicago_725300-94846-2022
+Output file: Weather_Cleaned\Chicago_725300-94846-2022_cleaned.csv
+Year: 2022
+Raw row count: 8760
+Rows after duplicate removal: 8760
+Expected hourly rows: 8760
+Cleaned row count: 8760
+Missing hourly rows added: 0
+Missing hours added: none
+Extra timestamps outside target year: 0
+Duplicate timestamp count: 0
+
+Missing-value code cleaned: -9999
+Original -9999 counts before cleaning:
+  - air_temp_c_x10: 0
+  - dew_point_c_x10: 0
+  - sea_level_pressure_hpa_x10: 122
+  - wind_direction_deg: 97
+  - wind_speed_mps_x10: 0
+  - sky_cover_code: 4509
+  - precip_1hr_mm_x10: 206
+  - precip_6hr_mm_x10: 8366
+Columns used to decide whether the full weather row should be replaced: air_temp_c_x10, dew_point_c_x10
+Rows treated as full missing weather rows because at least one of those columns was -9999: 0
+
+NA counts before forward-fill, including inserted rows:
+  - air_temp_c_x10: 0
+  - dew_point_c_x10: 0
+  - sea_level_pressure_hpa_x10: 122
+  - wind_direction_deg: 97
+  - wind_speed_mps_x10: 0
+  - sky_cover_code: 4509
+  - precip_1hr_mm_x10: 206
+  - precip_6hr_mm_x10: 8366
+
+Leading NA counts after forward-fill only:
+  - air_temp_c_x10: 0
+  - dew_point_c_x10: 0
+  - sea_level_pressure_hpa_x10: 0
+  - wind_direction_deg: 0
+  - wind_speed_mps_x10: 0
+  - sky_cover_code: 0
+  - precip_1hr_mm_x10: 1
+  - precip_6hr_mm_x10: 6
+Rows still missing after forward-fill only, usually leading rows before the first valid weather row: 6
+
+Leading-fill method: next
+Remaining NA counts after cleaning:
+  - air_temp_c_x10: 0
+  - dew_point_c_x10: 0
+  - sea_level_pressure_hpa_x10: 0
+  - wind_direction_deg: 0
+  - wind_speed_mps_x10: 0
+  - sky_cover_code: 0
+  - precip_1hr_mm_x10: 0
+  - precip_6hr_mm_x10: 0
+
+Rows where dew point is still above dry bulb after cleaning: 0
+
+Added unscaled physical-unit columns: False
