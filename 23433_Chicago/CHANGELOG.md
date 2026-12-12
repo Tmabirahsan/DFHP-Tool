@@ -43,6 +43,9 @@ Items reviewed and deliberately left as they are. Each note records what was fou
 - Finding: this does not do anything. During normal PLR (above minimum speed) PLR is forced to 1, so the line
   always gives the same result, 0.973, and that value is never applied (COP = base COP when VRF > 0.2). As a
   result, the current code does not improve the COP of the variable-speed heat pump at lower inverter speed.
+- Further evidence: L969-973 applies PLF only when VRF <= 0.2:
+  `ccASHP_COP = where(VRF <= 0.2, base_cop * ccASHP_PLF, base_cop)`. Above minimum speed (the only rows where
+  the normal-PLR branch runs) COP is base_cop, so the whole normal-PLR PLF calculation has no basis in the result.
 - Decision: not fixing this (Abir).
 
 ---
