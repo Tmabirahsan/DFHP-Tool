@@ -927,16 +927,26 @@ def add_heating_sized_hp_heating(df: pd.DataFrame, hp_size_mbh: float) -> pd.Dat
 
 def add_ccashp_heating(df: pd.DataFrame, hp_size_mbh: float) -> pd.DataFrame:
     """Add heating-mode performance for the cold-climate ASHP."""
+
+    # Adjust units capacity using capacity derate curve (non-normalized)
+    
     df["ccASHP_RealHeatCap"] = np.where(
         df["SH_MBH"] > 0,
         (0.34 * df["OAT_F"] + 28) * hp_size_mbh / 48,
         0.0,
     )
+
+    # check mode and backup, if SH>0 and ccASHP_Cap<SH --> Mode 2; if SH > 0 and ccASHP > SH : Mode 1; otherwise Mode 0
+    # Mode 1 : HP covers load alone, Mode 2: ccASHP covers part of the load and remainder is covered using the electric strip heating
+    
     df["ccASHP_Mode"] = np.where(
         df["SH_MBH"] > 0,
         np.where(df["ccASHP_RealHeatCap"] < df["SH_MBH"], 2, 1),
         0,
     )
+
+    # check the compressor speed (VRF), the VRF_min is 0.2, first condition is to check if Mode is 1, for Mode 2 the VRF is by default 1, finally if there is no load then the VRF is set to 0
+    # PLR is set to the load/capacity fraction when the VRF=0.2, otherwise it is set to 1
     df["ccASHP_VRF"] = np.where(
         df["ccASHP_Mode"] == 1,
         np.maximum(df["SH_MBH"] / df["ccASHP_RealHeatCap"], 0.2),
@@ -948,6 +958,7 @@ def add_ccashp_heating(df: pd.DataFrame, hp_size_mbh: float) -> pd.DataFrame:
         0.0,
     )
 
+    # Adjust the COP based on the OAT
     base_cop = (
         -0.00000736 * df["OAT_F"] ** 3
         + 0.000827 * df["OAT_F"] ** 2
@@ -958,12 +969,15 @@ def add_ccashp_heating(df: pd.DataFrame, hp_size_mbh: float) -> pd.DataFrame:
     active = df["SH_MBH"] > 0
     low_plr = active & (df["ccASHP_PLR"] < 0.2)
     normal_plr = active & ~low_plr
+
     df.loc[low_plr, "ccASHP_PLF"] = (
         43.92 * df.loc[low_plr, "ccASHP_PLR"] ** 3
         - 36.78 * df.loc[low_plr, "ccASHP_PLR"] ** 2
         + 9.82 * df.loc[low_plr, "ccASHP_PLR"]
         + 0.011
     )
+
+    # Note: this does not do anything- during normal PLR (PLR==1) this results in the same result 0.97, as a resut the current code does not improve variable speed COP for VSHP at lower inverter speed
     df.loc[normal_plr, "ccASHP_PLF"] = 0.0613 * np.log(df.loc[normal_plr, "ccASHP_PLR"]) + 0.9728
 
     df["ccASHP_COP"] = np.where(
@@ -1102,7 +1116,7 @@ def add_ac_cooling_calculations(df: pd.DataFrame, sizing: Mapping[str, float]) -
             0.0,
         )
 
-        # Step C: AC power rate, kW
+        # Step C: AC power rate, kW,  note: power curve is in absolute kW for one specific 4-ton (48 MBH) AC
         ac_power_rate_curve = (
             0.000268 * df["OAT_F"] ** 2
             - 0.014029 * df["OAT_F"]
@@ -1135,7 +1149,7 @@ def add_ac_cooling_calculations(df: pd.DataFrame, sizing: Mapping[str, float]) -
             0.0,
         )
 
-        # Step G: derate factor
+        # Step G: derate factor, # uses the part load curve for a single stage HP
         df["AC_Cooling_DerateFactor"] = np.where(
             cooling_needed,
             np.where(
