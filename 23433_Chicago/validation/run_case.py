@@ -104,7 +104,7 @@ def load_summary(folder: Path) -> pd.DataFrame:
     return summary.set_index("Strategy")[list(METRICS)]
 
 
-def compare(label: str, sites: list[str], work: Path) -> None:
+def compare(label: str, sites: list[str], work: Path, before_label: str | None = None) -> None:
     out = VALIDATION / label
     out.mkdir(parents=True, exist_ok=True)
 
@@ -123,7 +123,8 @@ def compare(label: str, sites: list[str], work: Path) -> None:
             if not f.name.endswith("_Hourly_Results.csv"):
                 shutil.copy2(f, dst / f.name)
 
-        before = load_summary(BASELINE / "results" / site)
+        before_root = BASELINE if before_label is None else VALIDATION / before_label
+        before = load_summary(before_root / "results" / site)
         after = load_summary(dst)
         s = sizes[sizes.site_name == site].iloc[0]
         md.append(f"## {site}\n")
@@ -162,6 +163,8 @@ def main() -> None:
     p.add_argument("--label", required=True, help="Change ID, e.g. C01")
     p.add_argument("--sites", nargs="+", default=DEFAULT_SITES)
     p.add_argument("--run-sizing", action="store_true", help="Re-run Script 5 before Script 6")
+    p.add_argument("--before", default=None,
+                   help="Compare against validation/<label>/results instead of the baseline (e.g. C03)")
     args = p.parse_args()
 
     work = VALIDATION / "_work" / args.label
@@ -169,7 +172,7 @@ def main() -> None:
     if args.run_sizing:
         run_sizing(work)
     run_engine(work, args.sites)
-    compare(args.label, args.sites, work)
+    compare(args.label, args.sites, work, args.before)
 
 
 if __name__ == "__main__":
