@@ -33,6 +33,20 @@ comparison is cumulative: it compares the code as of that change against the ori
 
 ---
 
+## Review notes (no code change)
+
+Items reviewed and deliberately left as they are. Each note records what was found and the decision.
+
+### N01: ccASHP "normal PLR" PLF line has no effect (reviewed 12/12/2026, Abir)
+- Where: `6_HybHP_Modeling_09282026.py`, `add_ccashp_heating()` L967
+  (`ccASHP_PLF = 0.0613 * ln(PLR) + 0.9728` for PLR >= 0.2); same line in cooling at L1576.
+- Finding: this does not do anything. During normal PLR (above minimum speed) PLR is forced to 1, so the line
+  always gives the same result, 0.973, and that value is never applied (COP = base COP when VRF > 0.2). As a
+  result, the current code does not improve the COP of the variable-speed heat pump at lower inverter speed.
+- Decision: not fixing this (Abir).
+
+---
+
 ## C03: Remove the 60 MBH cap for all heat pumps
 - Date / approved by: 12/11/2026, Abir
 - Validation Board finding(s): F04
