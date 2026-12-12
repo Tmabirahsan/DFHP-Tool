@@ -207,7 +207,6 @@ LBS_TO_TON = 0.0005
 KWH_TO_KBTU = 3.413
 BACKUP_HEATER_STEP_KW = 5.0
 BACKUP_HEATER_MAX_KW = 20.0
-INDOOR_WB_F_FOR_COOLING = 63.0
 CCASHP_HEATING_CAPACITY_MULTIPLIER = 1.0 # the nomimal heating and cooling capacity of ccASHP is the same
 
 # COP King / Mild Master variable-capacity model assumptions.
@@ -242,11 +241,6 @@ VARIABLE_CAPACITY_HP_SPECS = {
     },
 }
 
-# AC cooling calculation method.
-# Options:
-#   "existing" = previous AC method using indoor wet-bulb curve and fan adjustment
-#   "oem"      = OEM-data method using total/sensible capacity and power curves
-AC_COOLING_METHOD = "oem"
 
 # =============================================================================
 # Site configurations
@@ -1069,239 +1063,98 @@ def add_ccashp_heating(df: pd.DataFrame, hp_size_mbh: float) -> pd.DataFrame:
 
 
 def add_ac_cooling_calculations(df: pd.DataFrame, sizing: Mapping[str, float]) -> pd.DataFrame:
-    """Add AC cooling energy calculation for furnace-only cases.
+    """Add AC cooling energy for furnace-only cases (OEM-curve method).
 
-    The AC size is read from sizing["AC_sz"] and is assumed to use the same
-    capacity unit as the load columns, MBH. The hourly cooling load is
-    df["SC_MBH"], which is treated as total cooling load in this workflow.
+    The AC size is read from sizing["AC_sz"] in MBH. The hourly cooling load
+    df["SC_MBH"] is total (sensible + latent) cooling load.
 
-    AC_COOLING_METHOD controls which method is used:
-        "existing" = previous AC method using indoor wet-bulb curve and fan adjustment
-        "oem"      = OEM-data method using total/sensible capacity and power curves
+    D1 (12/12/2026): the unused "existing" wet-bulb method, the
+    AC_COOLING_METHOD switch, and the unused sensible-capacity and EIR columns
+    were removed. Results are unchanged.
     """
     capacity_ac = float(sizing["AC_sz"])
     cooling_needed = df["SC_MBH"] > 0
-    method = str(AC_COOLING_METHOD).strip().lower()
 
-    if method not in {"existing", "oem"}:
-        raise ValueError(
-            f"Unsupported AC_COOLING_METHOD={AC_COOLING_METHOD!r}. "
-            "Use 'existing' or 'oem'."
-        )
-
-    df["AC_Cooling_Method"] = method
-
-    if method == "oem":
-        # Step A: temperature-derated total cooling capacity, MBH
-        ac_total_cap_curve = (
-            -0.000026 * df["OAT_F"] ** 2
-            + 0.000027 * df["OAT_F"]
-            + 1.157872
-        )
-        df["AC_Cooling_TotalCap_MBH"] = np.where(
-            cooling_needed,
-            ac_total_cap_curve * capacity_ac,
-            0.0,
-        )
-
-        # Step B: sensible cooling capacity, MBH
-        ac_sensible_cap_curve = (
-            -0.000011 * df["OAT_F"] ** 2
-            - 0.000034 * df["OAT_F"]
-            + 0.780992
-        )
-        df["AC_Cooling_SensibleCap_MBH"] = np.where(
-            cooling_needed,
-            ac_sensible_cap_curve * capacity_ac,
-            0.0,
-        )
-
-        # Step C: AC power rate, kW,  note: power curve is in absolute kW for one specific 4-ton (48 MBH) AC
-        ac_power_rate_curve = (
-            0.000268 * df["OAT_F"] ** 2
-            - 0.014029 * df["OAT_F"]
-            + 2.486161
-        )
-        df["AC_Cooling_PowerRate_kW"] = np.where(
-            cooling_needed,
-            ac_power_rate_curve * capacity_ac / 48,
-            0.0,
-        )
-
-        # Step D: steady-state EER
-        df["AC_Cooling_EER_SS"] = np.where(
-            cooling_needed & (df["AC_Cooling_PowerRate_kW"] > 0),
-            df["AC_Cooling_TotalCap_MBH"] / df["AC_Cooling_PowerRate_kW"],
-            0.0,
-        )
-
-        # Step E: steady-state EIR
-        df["AC_Cooling_EIR_SS"] = np.where(
-            cooling_needed & (df["AC_Cooling_TotalCap_MBH"] > 0),
-            df["AC_Cooling_PowerRate_kW"] / df["AC_Cooling_TotalCap_MBH"],
-            0.0,
-        )
-
-        # Step F: part-load ratio
-        df["AC_Cooling_PLR"] = np.where(
-            cooling_needed & (df["AC_Cooling_TotalCap_MBH"] > 0),
-            np.minimum(1.0, df["SC_MBH"] / df["AC_Cooling_TotalCap_MBH"]),
-            0.0,
-        )
-
-        # Step G: derate factor, # uses the part load curve for a single stage HP
-        df["AC_Cooling_DerateFactor"] = np.where(
-            cooling_needed,
-            np.where(
-                df["AC_Cooling_PLR"] < 0.5,
-                1.81 * df["AC_Cooling_PLR"] ** 3
-                - 3.59 * df["AC_Cooling_PLR"] ** 2
-                + 2.37 * df["AC_Cooling_PLR"]
-                + 0.406,
-                0.0844 * df["AC_Cooling_PLR"] + 0.8732,
-            ),
-            0.0,
-        )
-
-        # Step H: adjusted EER
-        df["AC_Cooling_EER_Adj"] = np.where(
-            cooling_needed,
-            df["AC_Cooling_EER_SS"] * df["AC_Cooling_DerateFactor"],
-            0.0,
-        )
-
-        # Step I: total cooling provided, MBH
-        df["AC_Cooling_TotalCoolingProvided_MBH"] = np.where(
-            cooling_needed,
-            np.where(
-                df["AC_Cooling_PLR"] >= 1.0,
-                df["AC_Cooling_TotalCap_MBH"],
-                df["SC_MBH"],
-            ),
-            0.0,
-        )
-
-        # Step J: AC power, kW. For a one-hour timestep, this is also kWh.
-        df["AC_Cooling_Power_kW"] = np.where(
-            cooling_needed & (df["AC_Cooling_EER_Adj"] > 0),
-            df["AC_Cooling_TotalCoolingProvided_MBH"] / df["AC_Cooling_EER_Adj"],
-            0.0,
-        )
-        df["AC_Cooling_Elec_kWh"] = df["AC_Cooling_Power_kW"]
-
-        return df
-
-    # Existing AC method using indoor wet-bulb curve and fan adjustment.
-    tin_wb = INDOOR_WB_F_FOR_COOLING
-
-    # Step A: hourly temperature-derated total cooling capacity, MBH
-    capacity_curve = (
-        3.670272725
-        - 0.098652414 * tin_wb
-        + 0.000955906 * tin_wb ** 2
-        + 0.006552414 * df["OAT_F"]
-        - 0.0000156 * df["OAT_F"] ** 2
-        - 0.000131877 * df["OAT_F"] * tin_wb
+    # Step A: temperature-derated total cooling capacity, MBH
+    ac_total_cap_curve = (
+        -0.000026 * df["OAT_F"] ** 2
+        + 0.000027 * df["OAT_F"]
+        + 1.157872
     )
-    df["AC_Cooling_TotalCap_MBH"] = np.where(cooling_needed, capacity_curve * capacity_ac, 0.0)
-
-    # Step B: hourly sensible cooling capacity, MBH
-    df["AC_Cooling_SensibleCap_MBH"] = df["AC_Cooling_TotalCap_MBH"] * 0.73
-
-    # Step H: fan power rate converted to MBH of heat added by fan
-    df["AC_Cooling_FanPowerRate_MBH"] = np.where(
+    df["AC_Cooling_TotalCap_MBH"] = np.where(
         cooling_needed,
-        0.365 * 400 * capacity_ac * 0.0833333333 / 1000 * KWH_TO_KBTU,
+        ac_total_cap_curve * capacity_ac,
         0.0,
     )
 
-    # Step C: hourly total cooling capacity minus fan heat, MBH
-    df["AC_Cooling_TotalCapMinusFan_MBH"] = np.where(
+    # Step B: AC power rate, kW,  note: power curve is in absolute kW for one specific 4-ton (48 MBH) AC
+    ac_power_rate_curve = (
+        0.000268 * df["OAT_F"] ** 2
+        - 0.014029 * df["OAT_F"]
+        + 2.486161
+    )
+    df["AC_Cooling_PowerRate_kW"] = np.where(
         cooling_needed,
-        df["AC_Cooling_TotalCap_MBH"] - df["AC_Cooling_FanPowerRate_MBH"],
+        ac_power_rate_curve * capacity_ac / 48,
         0.0,
     )
 
-    # Step D: part-load ratio, solved iteratively because PLR appears on both sides.
-    total_load = df["SC_MBH"].to_numpy(dtype=float)
-    total_cap = df["AC_Cooling_TotalCap_MBH"].to_numpy(dtype=float)
-    fan_power_rate = df["AC_Cooling_FanPowerRate_MBH"].to_numpy(dtype=float)
-    valid = (total_load > 0) & (total_cap > 0)
+    # Step C: steady-state EER
+    df["AC_Cooling_EER_SS"] = np.where(
+        cooling_needed & (df["AC_Cooling_PowerRate_kW"] > 0),
+        df["AC_Cooling_TotalCap_MBH"] / df["AC_Cooling_PowerRate_kW"],
+        0.0,
+    )
 
-    plr = np.zeros(len(df), dtype=float)
-    plr[valid] = np.clip(total_load[valid] / total_cap[valid], 0.0, 1.0)
+    # Step D: part-load ratio
+    df["AC_Cooling_PLR"] = np.where(
+        cooling_needed & (df["AC_Cooling_TotalCap_MBH"] > 0),
+        np.minimum(1.0, df["SC_MBH"] / df["AC_Cooling_TotalCap_MBH"]),
+        0.0,
+    )
 
-    for _ in range(100):
-        old_plr = plr.copy()
-        plf = np.where(valid, 1 - 0.07 * (1 - old_plr), 0.0)
-        runtime = np.where(valid & (plf > 0), old_plr / plf, 0.0)
-
-        updated_plr = np.zeros(len(df), dtype=float)
-        updated_plr[valid] = np.minimum(
-            1.0,
-            (total_load[valid] + fan_power_rate[valid] * runtime[valid]) / total_cap[valid],
-        )
-        updated_plr = np.clip(updated_plr, 0.0, 1.0)
-
-        if np.nanmax(np.abs(updated_plr - old_plr)) < 1e-8:
-            plr = updated_plr
-            break
-
-        plr = updated_plr
-
-    df["AC_Cooling_PLR"] = np.where(cooling_needed, np.clip(plr, 0.0, 1.0), 0.0)
-
-    # Step E: part-load factor
-    df["AC_Cooling_PLF"] = np.where(
+    # Step E: derate factor, # uses the part load curve for a single stage HP
+    df["AC_Cooling_DerateFactor"] = np.where(
         cooling_needed,
-        1 - 0.07 * (1 - df["AC_Cooling_PLR"]),
+        np.where(
+            df["AC_Cooling_PLR"] < 0.5,
+            1.81 * df["AC_Cooling_PLR"] ** 3
+            - 3.59 * df["AC_Cooling_PLR"] ** 2
+            + 2.37 * df["AC_Cooling_PLR"]
+            + 0.406,
+            0.0844 * df["AC_Cooling_PLR"] + 0.8732,
+        ),
         0.0,
     )
 
-    # Step F: runtime factor
-    df["AC_Cooling_Runtime"] = np.where(
-        cooling_needed & (df["AC_Cooling_PLF"] > 0),
-        np.minimum(df["AC_Cooling_PLR"] / df["AC_Cooling_PLF"], 1.0),
+    # Step F: adjusted EER
+    df["AC_Cooling_EER_Adj"] = np.where(
+        cooling_needed,
+        df["AC_Cooling_EER_SS"] * df["AC_Cooling_DerateFactor"],
         0.0,
     )
 
-    # Step G: temperature-derated EIR
-    eir_curve = (
-        -3.302695861
-        + 0.137871531 * tin_wb
-        - 0.001056996 * tin_wb ** 2
-        - 0.012573945 * df["OAT_F"]
-        + 0.000214638 * df["OAT_F"] ** 2
-        - 0.000145054 * tin_wb * df["OAT_F"]
-    )
-    df["AC_Cooling_EIR"] = np.where(cooling_needed, eir_curve / 13, 0.0)
-
-    # Step I: total fan electricity, kWh
-    df["AC_Cooling_Fan_Elec_kWh"] = (
-        df["AC_Cooling_FanPowerRate_MBH"] * df["AC_Cooling_Runtime"] / KWH_TO_KBTU
-    )
-
-    # Step J: total cooling provided, MBH
+    # Step G: total cooling provided, MBH
     df["AC_Cooling_TotalCoolingProvided_MBH"] = np.where(
         cooling_needed,
         np.where(
             df["AC_Cooling_PLR"] >= 1.0,
-            df["AC_Cooling_TotalCap_MBH"] - df["AC_Cooling_FanPowerRate_MBH"],
+            df["AC_Cooling_TotalCap_MBH"],
             df["SC_MBH"],
         ),
         0.0,
     )
 
-    # Step K: total AC electricity, kWh
-    df["AC_Cooling_Elec_kWh"] = np.where(
-        cooling_needed,
-        df["AC_Cooling_TotalCap_MBH"] * df["AC_Cooling_Runtime"] * df["AC_Cooling_EIR"]
-        + df["AC_Cooling_Fan_Elec_kWh"],
+    # Step H: AC power, kW. For a one-hour timestep, this is also kWh.
+    df["AC_Cooling_Power_kW"] = np.where(
+        cooling_needed & (df["AC_Cooling_EER_Adj"] > 0),
+        df["AC_Cooling_TotalCoolingProvided_MBH"] / df["AC_Cooling_EER_Adj"],
         0.0,
     )
-    df["AC_Cooling_Power_kW"] = df["AC_Cooling_Elec_kWh"]
+    df["AC_Cooling_Elec_kWh"] = df["AC_Cooling_Power_kW"]
 
     return df
+
 
 def add_hp_cs_cooling_calculations(df: pd.DataFrame, sizing: Mapping[str, float]) -> pd.DataFrame:
     """Add cooling energy calculation for the cooling-sized heat pump.

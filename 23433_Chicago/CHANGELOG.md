@@ -14,8 +14,12 @@ baseline uses the regenerated copy.)
 python validation/run_case.py --label C01 --run-sizing
 ```
 
-Results go to `validation/<ID>/`: `sizes.csv`, `comparison.csv`, `comparison.md` and the summary CSVs. Each
-comparison is cumulative: it compares the code as of that change against the original baseline.
+Results go to `validation/<ID>/`: `sizes.csv`, `comparison.csv`, `comparison.md` and the summary CSVs. By default
+a comparison is cumulative (against the original baseline). Add `--before <ID>` to compare against an earlier
+change instead, e.g. `python validation/run_case.py --label D1 --before C03`.
+
+**Change ID series:** `Cxx` = changes that alter results (sizing, equations). `Dxx` = code cleanup that must
+leave results identical (dead code, unused constants and columns). `Nxx` = review notes, no code change.
 
 **Entry template**
 
@@ -32,6 +36,31 @@ comparison is cumulative: it compares the code as of that change against the ori
 ```
 
 ---
+
+## D1: Clean up add_ac_cooling_calculations (dead code only)
+- Date / approved by: 12/12/2026, Abir
+- Validation Board finding(s): none (cleanup)
+- Script / function: `6_HybHP_Modeling_09282026.py`, `add_ac_cooling_calculations()`
+- Before: the function held two methods behind `AC_COOLING_METHOD`. Only `"oem"` ran; the `"existing"` method
+  never ran. The OEM path also wrote two columns that nothing reads.
+- After: OEM method only, steps re-lettered A-H:
+  A capacity, B power at full output, C steady-state EER, D PLR, E part-load derate, F adjusted EER,
+  G cooling delivered, H kWh.
+- **Removed:**
+  - The `"existing"` AC method (indoor wet-bulb capacity and EIR curves, fan heat, 100-iteration PLR solve),
+    about 110 lines.
+  - Constant `AC_COOLING_METHOD` and the method check / `ValueError` in the function.
+  - Constant `INDOOR_WB_F_FOR_COOLING` (63 F), used only by the `"existing"` method.
+  - OEM Step B, sensible capacity: hourly column `AC_Cooling_SensibleCap_MBH`.
+  - OEM Step E, steady-state EIR: hourly column `AC_Cooling_EIR_SS`.
+  - Hourly column `AC_Cooling_Method`.
+  - No functions were removed. All 58 functions in Script 6 are called from `main()`.
+- Checked before removing: Scripts 6A, 7, 8, 9 and 10 read only `AC_Cooling_Elec_kWh` and
+  `AC_Cooling_TotalCoolingProvided_MBH` from the AC columns. Both are kept.
+- Why: dead code and unused output columns made the function hard to review. Script 6 lost about 200 lines.
+- Impact (Chicago 1980 1800 sq ft, vs C03): **none.** All 10 summary CSVs identical (max difference 0). The hourly
+  file is identical except for the three removed columns. See `validation/D1/comparison.md`.
+- Commit: D1
 
 ## Review notes (no code change)
 
