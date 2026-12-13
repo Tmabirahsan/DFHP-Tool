@@ -1135,7 +1135,7 @@ def save_electricity_gas_ratio_boxplots(
             rate_offsets = np.linspace(-span / 2.0, span / 2.0, n_rates)
         box_width = min(0.07, 0.72 / max(n_rates, 1))
 
-        cmap = plt.cm.get_cmap("tab10", n_rates)
+        cmap = plt.colormaps["tab10"].resampled(n_rates)
         rate_colors = {
             rate: cmap(i) for i, rate in enumerate(rates)
         }
@@ -1505,7 +1505,7 @@ def save_electricity_gas_ratio_boxplots_by_strategy_and_furnace(
                 rate_offsets = np.linspace(-span / 2.0, span / 2.0, n_rates)
             box_width = min(0.07, 0.72 / max(n_rates, 1))
 
-            cmap = plt.cm.get_cmap("tab10", n_rates)
+            cmap = plt.colormaps["tab10"].resampled(n_rates)
             rate_colors = {rate: cmap(i) for i, rate in enumerate(rates)}
 
             positions: list[float] = []
@@ -1766,7 +1766,7 @@ def save_electricity_gas_ratio_median_curves_by_strategy_and_furnace(
             if not rates:
                 continue
 
-            cmap = plt.cm.get_cmap("tab10", len(rates))
+            cmap = plt.colormaps["tab10"].resampled(len(rates))
             rate_colors = {rate: cmap(i) for i, rate in enumerate(rates)}
 
             fig, ax = plt.subplots(figsize=(11.0, 6.8))

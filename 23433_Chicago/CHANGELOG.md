@@ -37,6 +37,21 @@ leave results identical (dead code, unused constants and columns). `Nxx` = revie
 
 ---
 
+## D5: Script 8 matplotlib compatibility; Chicago demo run (all 6 homes); F20 crosswalk
+- Date / approved by: 2026-12-13 / Abir
+- Validation Board finding(s): F20 (addressed with the crosswalk workbook)
+- Script 8: `plt.cm.get_cmap("tab10", n)` replaced by `plt.colormaps["tab10"].resampled(n)` at three places
+  (L1138, L1508, L1769). `cm.get_cmap` was removed in matplotlib 3.9+, which made Script 8 crash. Same colors.
+- New input: `Site_Input/Chicago_IL_2022_2006.csv` (copy of the 1980 template) and Script 4 output
+  `Updated_Input_Files/{1800,2400,3000}sqft/Chicago_IL_2022_2006_*sqft.csv`. Script 4 re-run left the 1980 files
+  unchanged; the `update_input_files_summary*.csv` files now list the 2006 files too.
+- Chicago run for all 6 homes (1980/2006 x 1800/2400/3000 sqft) through Scripts 6, 6A, 7, 8 with only the Chicago
+  sites active. Demo tables in `Data For Tool/` (`Table1/2/3_..._Chicago_Demo.csv`, same columns as the
+  All_Sites files; 384 / 2,160 / 13,500 rows). Plots in `23433_Chicago/Chicago_Demo_Plots/`.
+- `Data For Tool/Phase2_Wireframe_Crosswalk_Tables1-3.xlsx`: maps every tool wireframe field to its Table 1-3
+  column, plus a field dictionary and an old-field -> new-field list (F20).
+- No model equations changed.
+
 ## C14: Design loads from the best-fit load curve instead of the upper envelope (F15)
 
 **Requested by Abir:** "sizing should be done based on the line fit that we used, not based on the upper envelope case ...
