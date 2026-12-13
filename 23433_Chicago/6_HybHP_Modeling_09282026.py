@@ -209,6 +209,27 @@ BACKUP_HEATER_STEP_KW = 5.0
 BACKUP_HEATER_MAX_KW = 20.0
 CCASHP_HEATING_CAPACITY_MULTIPLIER = 1.0 # the nomimal heating and cooling capacity of ccASHP is the same
 
+# C07 (12/12/2026): single-stage HP cooling performance (HP_CS and HP_HS), built from SEER.
+# Source: ResStock / BEopt single-speed DX curves (OpenStudio-HPXML v1.5 hvac.rb; Cutler et al., NREL 2013).
+# The biquadratic f(WB, OAT) curves are evaluated at indoor WB = 67 F (AHRI rating) and re-normalized
+# to 1.0 at 95 F, which leaves quadratics in OAT:
+#   CapRatio(OAT) = capacity / capacity at 95 F
+#   EIRRatio(OAT) = EIR / EIR at 95 F
+# Rated efficiency from SEER, using the model's own part-load curve at PLR 0.5 so the unit reproduces SEER:
+#   EER_82 = SEER / PLF(0.5);  EER_95 = EER_82 * EIRRatio(82);  EER(OAT) = EER_95 / EIRRatio(OAT)
+HP_COOLING_SEER = 15.0
+HP_COOLING_CAP_RATIO_COEFFS = (1.401663, -0.003011, -0.00001281)   # a + b*OAT + c*OAT^2
+HP_COOLING_EIR_RATIO_COEFFS = (0.997761, -0.017403, 0.00018344)    # a + b*OAT + c*OAT^2
+HP_COOLING_PLF_AT_HALF_LOAD = 0.0844 * 0.5 + 0.8732                 # same PLF curve as HP heating
+
+
+def _quad(coeffs, x):
+    return coeffs[0] + coeffs[1] * x + coeffs[2] * x ** 2
+
+
+HP_COOLING_EER_82 = HP_COOLING_SEER / HP_COOLING_PLF_AT_HALF_LOAD
+HP_COOLING_EER_95 = HP_COOLING_EER_82 * _quad(HP_COOLING_EIR_RATIO_COEFFS, 82.0)
+
 # COP King / Mild Master variable-capacity model assumptions.
 VARIABLE_HP_CYCLING_DEGRADATION_COEFF = 0.25
 VARIABLE_HP_HEATING_COP_OAT_F = np.array([-25.0, -10.0, -3.0, 5.0, 17.0, 34.0, 47.0, 54.0])
@@ -1176,64 +1197,36 @@ def add_hp_cs_cooling_calculations(df: pd.DataFrame, sizing: Mapping[str, float]
     capacity_hp = float(sizing["HP_CS_sz"])
     cooling_needed = df["SC_MBH"] > 0
 
-    # Step A: temperature-derated total cooling capacity, MBH
-    hp_cs_total_cap_curve = (
-        -0.000026 * df["OAT_F"] ** 2
-        - 0.00004 * df["OAT_F"]
-        + 1.181909
-    )
+    # C07: capacity and efficiency from SEER (see HP_COOLING_* constants).
+    # Step A: temperature-derated total cooling capacity, MBH (HP size = rated capacity at 95 F)
     df["HP_CS_Cooling_TotalCap_MBH"] = np.where(
         cooling_needed,
-        hp_cs_total_cap_curve * capacity_hp,
+        _quad(HP_COOLING_CAP_RATIO_COEFFS, df["OAT_F"]) * capacity_hp,
         0.0,
     )
 
-    # Step B: sensible cooling capacity, MBH
-    hp_cs_sensible_cap_curve = (
-        -0.000011 * df["OAT_F"] ** 2
-        - 0.000161 * df["OAT_F"]
-        + 0.851086
-    )
-    df["HP_CS_Cooling_SensibleCap_MBH"] = np.where(
-        cooling_needed,
-        hp_cs_sensible_cap_curve * capacity_hp,
-        0.0,
-    )
-
-    # Step C: HP power rate, kW
-    hp_cs_power_rate_curve = (
-        0.000336 * df["OAT_F"] ** 2
-        - 0.018857 * df["OAT_F"]
-        + 2.757321
-    )
-    df["HP_CS_Cooling_PowerRate_kW"] = np.where(
-        cooling_needed,
-        hp_cs_power_rate_curve * capacity_hp / 48,
-        0.0,
-    )
-
-    # Step D: steady-state EER
+    # Step B: steady-state EER at this OAT
     df["HP_CS_Cooling_EER_SS"] = np.where(
-        cooling_needed & (df["HP_CS_Cooling_PowerRate_kW"] > 0),
-        df["HP_CS_Cooling_TotalCap_MBH"] / df["HP_CS_Cooling_PowerRate_kW"],
+        cooling_needed,
+        HP_COOLING_EER_95 / _quad(HP_COOLING_EIR_RATIO_COEFFS, df["OAT_F"]),
         0.0,
     )
 
-    # Step E: steady-state EIR
-    df["HP_CS_Cooling_EIR_SS"] = np.where(
-        cooling_needed & (df["HP_CS_Cooling_TotalCap_MBH"] > 0),
-        df["HP_CS_Cooling_PowerRate_kW"] / df["HP_CS_Cooling_TotalCap_MBH"],
+    # Step C: HP power at full output, kW
+    df["HP_CS_Cooling_PowerRate_kW"] = np.where(
+        cooling_needed & (df["HP_CS_Cooling_EER_SS"] > 0),
+        df["HP_CS_Cooling_TotalCap_MBH"] / df["HP_CS_Cooling_EER_SS"],
         0.0,
     )
 
-    # Step F: part-load ratio
+    # Step D: part-load ratio
     df["HP_CS_Cooling_PLR"] = np.where(
         cooling_needed & (df["HP_CS_Cooling_TotalCap_MBH"] > 0),
         np.minimum(1.0, df["SC_MBH"] / df["HP_CS_Cooling_TotalCap_MBH"]),
         0.0,
     )
 
-    # Step G: derate factor
+    # Step E: derate factor
     df["HP_CS_Cooling_DerateFactor"] = np.where(
         cooling_needed,
         np.where(
@@ -1247,14 +1240,14 @@ def add_hp_cs_cooling_calculations(df: pd.DataFrame, sizing: Mapping[str, float]
         0.0,
     )
 
-    # Step H: adjusted EER
+    # Step F: adjusted EER
     df["HP_CS_Cooling_EER_Adj"] = np.where(
         cooling_needed,
         df["HP_CS_Cooling_EER_SS"] * df["HP_CS_Cooling_DerateFactor"],
         0.0,
     )
 
-    # Step I: total cooling provided, MBH
+    # Step G: total cooling provided, MBH
     df["HP_CS_Cooling_TotalCoolingProvided_MBH"] = np.where(
         cooling_needed,
         np.where(
@@ -1265,7 +1258,7 @@ def add_hp_cs_cooling_calculations(df: pd.DataFrame, sizing: Mapping[str, float]
         0.0,
     )
 
-    # Step J: HP cooling electricity, kWh for the one-hour timestep
+    # Step H: HP cooling electricity, kWh for the one-hour timestep
     df["HP_CS_Cooling_Elec_kWh"] = np.where(
         cooling_needed & (df["HP_CS_Cooling_EER_Adj"] > 0),
         df["HP_CS_Cooling_TotalCoolingProvided_MBH"] / df["HP_CS_Cooling_EER_Adj"],
@@ -1284,64 +1277,36 @@ def add_hp_hs_cooling_calculations(df: pd.DataFrame, sizing: Mapping[str, float]
     capacity_hp = float(sizing["HP_HS_sz"])
     cooling_needed = df["SC_MBH"] > 0
 
-    # Step A: temperature-derated total cooling capacity, MBH
-    hp_hs_total_cap_curve = (
-        -0.000026 * df["OAT_F"] ** 2
-        - 0.00004 * df["OAT_F"]
-        + 1.181909
-    )
+    # C07: capacity and efficiency from SEER (see HP_COOLING_* constants).
+    # Step A: temperature-derated total cooling capacity, MBH (HP size = rated capacity at 95 F)
     df["HP_HS_Cooling_TotalCap_MBH"] = np.where(
         cooling_needed,
-        hp_hs_total_cap_curve * capacity_hp,
+        _quad(HP_COOLING_CAP_RATIO_COEFFS, df["OAT_F"]) * capacity_hp,
         0.0,
     )
 
-    # Step B: sensible cooling capacity, MBH
-    hp_hs_sensible_cap_curve = (
-        -0.000011 * df["OAT_F"] ** 2
-        - 0.000161 * df["OAT_F"]
-        + 0.851086
-    )
-    df["HP_HS_Cooling_SensibleCap_MBH"] = np.where(
-        cooling_needed,
-        hp_hs_sensible_cap_curve * capacity_hp,
-        0.0,
-    )
-
-    # Step C: HP power rate, kW
-    hp_hs_power_rate_curve = (
-        0.000336 * df["OAT_F"] ** 2
-        - 0.018857 * df["OAT_F"]
-        + 2.757321
-    )
-    df["HP_HS_Cooling_PowerRate_kW"] = np.where(
-        cooling_needed,
-        hp_hs_power_rate_curve * capacity_hp / 48,
-        0.0,
-    )
-
-    # Step D: steady-state EER
+    # Step B: steady-state EER at this OAT
     df["HP_HS_Cooling_EER_SS"] = np.where(
-        cooling_needed & (df["HP_HS_Cooling_PowerRate_kW"] > 0),
-        df["HP_HS_Cooling_TotalCap_MBH"] / df["HP_HS_Cooling_PowerRate_kW"],
+        cooling_needed,
+        HP_COOLING_EER_95 / _quad(HP_COOLING_EIR_RATIO_COEFFS, df["OAT_F"]),
         0.0,
     )
 
-    # Step E: steady-state EIR
-    df["HP_HS_Cooling_EIR_SS"] = np.where(
-        cooling_needed & (df["HP_HS_Cooling_TotalCap_MBH"] > 0),
-        df["HP_HS_Cooling_PowerRate_kW"] / df["HP_HS_Cooling_TotalCap_MBH"],
+    # Step C: HP power at full output, kW
+    df["HP_HS_Cooling_PowerRate_kW"] = np.where(
+        cooling_needed & (df["HP_HS_Cooling_EER_SS"] > 0),
+        df["HP_HS_Cooling_TotalCap_MBH"] / df["HP_HS_Cooling_EER_SS"],
         0.0,
     )
 
-    # Step F: PLR
+    # Step D: PLR
     df["HP_HS_Cooling_PLR"] = np.where(
         cooling_needed & (df["HP_HS_Cooling_TotalCap_MBH"] > 0),
         np.minimum(1.0, df["SC_MBH"] / df["HP_HS_Cooling_TotalCap_MBH"]),
         0.0,
     )
 
-    # Step G: derate factor
+    # Step E: derate factor
     df["HP_HS_Cooling_DerateFactor"] = np.where(
         cooling_needed,
         np.where(
@@ -1355,14 +1320,14 @@ def add_hp_hs_cooling_calculations(df: pd.DataFrame, sizing: Mapping[str, float]
         0.0,
     )
 
-    # Step H: adjusted EER
+    # Step F: adjusted EER
     df["HP_HS_Cooling_EER_Adj"] = np.where(
         cooling_needed,
         df["HP_HS_Cooling_EER_SS"] * df["HP_HS_Cooling_DerateFactor"],
         0.0,
     )
 
-    # Step I: total cooling provided, MBH
+    # Step G: total cooling provided, MBH
     df["HP_HS_Cooling_TotalCoolingProvided_MBH"] = np.where(
         cooling_needed,
         np.where(
@@ -1373,7 +1338,7 @@ def add_hp_hs_cooling_calculations(df: pd.DataFrame, sizing: Mapping[str, float]
         0.0,
     )
 
-    # Step J: HP cooling electricity, kWh for the one-hour timestep
+    # Step H: HP cooling electricity, kWh for the one-hour timestep
     df["HP_HS_Cooling_Elec_kWh"] = np.where(
         cooling_needed & (df["HP_HS_Cooling_EER_Adj"] > 0),
         df["HP_HS_Cooling_TotalCoolingProvided_MBH"] / df["HP_HS_Cooling_EER_Adj"],

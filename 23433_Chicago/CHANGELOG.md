@@ -37,6 +37,39 @@ leave results identical (dead code, unused constants and columns). `Nxx` = revie
 
 ---
 
+## C07: Single-stage HP cooling curves from SEER 15 (ResStock single-speed curves)
+- Date / approved by: 12/12/2026, Abir
+- Validation Board finding(s): new finding (HP cooling used more energy than the SEER 14 AC)
+- Scripts / functions: `6_HybHP_Modeling_09282026.py` `add_hp_cs_cooling_calculations()`,
+  `add_hp_hs_cooling_calculations()` (both kept as separate functions), new `HP_COOLING_*` constants and `_quad()`;
+  `5_HP_auto_sizing_09242026.py` `cs_hp_cooling_capacity_factor()`.
+- Before: HP cooling used OEM curves (cap `-0.000026*T^2 - 0.00004*T + 1.181909`, power
+  `0.000336*T^2 - 0.018857*T + 2.757321` kW per 48 MBH). EER 11.3 at 95 F, 13.9 at 82 F: about 8% worse than
+  the SEER 14 AC curves at every temperature.
+- After (SEER 15 single-stage HP):
+  - Source: ResStock / BEopt single-speed DX curves (OpenStudio-HPXML v1.5 `hvac.rb`; Cutler et al., NREL 2013),
+    biquadratic in indoor WB and OAT, evaluated at WB = 67 F and re-normalized to 1.0 at 95 F:
+    - `CapRatio(OAT) = 1.401663 - 0.003011*OAT - 0.00001281*OAT^2`
+    - `EIRRatio(OAT) = 0.997761 - 0.017403*OAT + 0.00018344*OAT^2`
+  - Capacity = HP size x CapRatio(OAT) (HP size = rated capacity at 95 F).
+  - `EER_82 = SEER / PLF(0.5) = 15 / 0.9154 = 16.39` (PLF(0.5) from the model's own part-load curve, so the unit
+    reproduces SEER 15); `EER_95 = EER_82 x EIRRatio(82) = 13.18`; `EER(OAT) = EER_95 / EIRRatio(OAT)`.
+  - Part-load curve unchanged (same cubic/linear PLF as HP heating; Abir: part load must be the same for heating
+    and cooling of one heat pump).
+  - Removed unused columns `HP_CS/HS_Cooling_SensibleCap_MBH` (old OEM sensible curve) and
+    `HP_CS/HS_Cooling_EIR_SS`. `HP_*_Cooling_PowerRate_kW` is now capacity / EER at full output.
+  - Script 5: CS HP cooling sizing uses the same CapRatio curve (factor at Chicago design OAT about 1.02 instead
+    of 0.96). Chicago sizes did not change after rounding (CS HP 30/36/36/24/24/30 MBH).
+- Not changed: AC (OEM curves, SEER 14), heating, ccASHP / COP King / Mild Master cooling.
+- Impact (Chicago 1980 1800 sq ft, vs C06):
+  - CS HP (30 MBH) cooling 1,696 -> 1,458 kWh (AC is 1,560: HP now about 7% better).
+  - HS HP (90 MBH) cooling 2,241 -> 1,927 kWh (still about 24% above the AC: 3x oversized, median PLR 0.05 on
+    the steep part-load curve, i.e. F35).
+  - All HYB1 rows: -238 kWh, -$31/yr, 15-yr cost vs AFUE-95 down $464 (e.g. Switchover-35 $1,620 -> $1,156).
+  - All HYB2 rows and 9 HSPF ASHP: -314 kWh, about -$41/yr, 15-yr down about $613 (9 HSPF $11,690 -> $11,077).
+  - See `validation/C07/comparison.md` (run with `--run-sizing --before C06`).
+- Commit: C07
+
 ## C06: HS HP standalone runs with electric backup instead of switching off (F10)
 - Date / approved by: 12/12/2026, Abir (no compressor lockout)
 - Validation Board finding(s): F10

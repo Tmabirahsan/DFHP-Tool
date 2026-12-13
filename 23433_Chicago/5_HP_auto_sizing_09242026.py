@@ -4,7 +4,7 @@
 #     Q_ac_design = (-0.000026*T_cool^2 + 0.000027*T_cool + 1.157872) * AC_size_MBH
 #     choose the smallest AC_size_MBH with Q_ac_design / Q_cool_design >= 1.15
 # CS HP:
-#     Q_cs_hp_design = (-0.000026*T_cool^2 - 0.00004*T_cool + 1.181909) * CS_HP_size_MBH
+#     Q_cs_hp_design = (-0.00001281*T_cool^2 - 0.003011*T_cool + 1.401663) * CS_HP_size_MBH   (C07)
 #     choose the smallest CS_HP_size_MBH with Q_cs_hp_design / Q_cool_design >= 1.15
 # HS HP:
 #     Q_hs_hp_design = (0.00327*T_heat^2 + 0.596*T_heat + 24.3) * HS_HP_size_MBH / 60
@@ -823,11 +823,15 @@ def ac_cooling_capacity_factor(cooling_design_oat_f: float) -> float:
 
 
 def cs_hp_cooling_capacity_factor(cooling_design_oat_f: float) -> float:
-    """CS HP total-cooling capacity factor at cooling design OAT."""
+    """CS HP total-cooling capacity factor at cooling design OAT.
+
+    C07 (12/12/2026): same CapRatio curve as Script 6 HP cooling (ResStock single-speed
+    curve at indoor WB 67 F, 1.0 at 95 F). Was -0.000026*T^2 - 0.00004*T + 1.181909.
+    """
     return (
-        -0.000026 * cooling_design_oat_f**2
-        - 0.00004 * cooling_design_oat_f
-        + 1.181909
+        -0.00001281 * cooling_design_oat_f**2
+        - 0.003011 * cooling_design_oat_f
+        + 1.401663
     )
 
 
