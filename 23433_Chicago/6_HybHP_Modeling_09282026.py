@@ -863,6 +863,8 @@ def add_heating_sized_hp_heating(df: pd.DataFrame, hp_size_mbh: float) -> pd.Dat
         0.0000838 * df["OAT_F"] ** 2 + 0.0371 * df["OAT_F"] + 1.69,
         0.0,
     )
+
+    # HP cap < SH -> Mode 2, else Mode 1, SH = 0 then Mode 0
     df["HP_HS_Mode"] = np.where(
         df["SH_MBH"] > 0,
         np.where(df["HP_HS_AdjustedHeatCap"] < df["SH_MBH"], 2, 1),
