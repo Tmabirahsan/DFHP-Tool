@@ -744,6 +744,8 @@ def load_hourly_energy_factors(factor_file: Path) -> pd.DataFrame:
 
     factor_df[numeric_cols] = factor_df[numeric_cols].apply(pd.to_numeric, errors="coerce")
     factor_df["Gas_lbs_per_MMBtu"] = factor_df["Gas_lbs_per_MMBtu"].ffill().bfill()
+    # C13 (F19): fill missing MOER from the previous hour instead of leaving it blank.
+    factor_df["MOER_lbs_per_MWh"] = factor_df["MOER_lbs_per_MWh"].ffill().bfill()
     factor_df["Hour_int"] = np.floor(factor_df["Hour"]).astype(int)
 
     hourly = (

@@ -449,11 +449,13 @@ def load_hourly_results(site_name: str) -> pd.DataFrame:
         errors="coerce",
     )
 
-    # Preserve model behavior while preventing missing factors from creating
-    # NaN annual totals.
+    # C13 (F19): fill missing MOER from the previous hour (was set to 0, which
+    # favoured the heat pump). bfill only covers a missing first hour.
     df["Hourly_MOER_lbs_per_MWh"] = (
         df["Hourly_MOER_lbs_per_MWh"]
         .replace([np.inf, -np.inf], np.nan)
+        .ffill()
+        .bfill()
         .fillna(0.0)
     )
     df["Hourly_Gas_lbs_per_MMBtu"] = (

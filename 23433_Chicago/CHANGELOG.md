@@ -37,6 +37,21 @@ leave results identical (dead code, unused constants and columns). `Nxx` = revie
 
 ---
 
+## C13: Missing MOER hours filled from the previous hour (F19)
+
+**Requested by Abir:** "missing MOER should use a cell fill up formula using immediate previous cells value".
+
+| | Before | After |
+| --- | --- | --- |
+| Script 6, `load_hourly_energy_factors` | MOER not filled; a missing hour stays blank (blank GHG for that hour) | `MOER_lbs_per_MWh.ffill().bfill()`, same as the gas factor |
+| Script 8, hourly load | Missing MOER set to 0 (zero emissions, favours the HP) | `.ffill().bfill()` (previous hour; `bfill` only for a missing first hour) |
+
+**Chicago result:** identical to C12 (Chicago has no missing MOER hours). Comparison: `validation/C13/comparison.md`.
+Script 8 was not re-run; its change only affects sites with missing MOER hours.
+
+**Board decisions logged with this commit (no code change, Abir 12/13):** F01, F02, F03, F05, F08, F27 won't fix;
+F09 rejected (furnace part-load kept); F11, F12, F17, F18, F30 closed with no change at this point.
+
 ## C12: COP King / Mild Master cycling curve (Cd 0.40) and defrost (EnergyPlus model) (F06, F07, F34)
 - Date / approved by: 12/13/2026, Abir
 - Validation Board finding(s): F07, F34 (now fully addressed with C10), F06 (variable-capacity units)
