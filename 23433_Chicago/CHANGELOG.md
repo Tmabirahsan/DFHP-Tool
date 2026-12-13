@@ -37,6 +37,47 @@ leave results identical (dead code, unused constants and columns). `Nxx` = revie
 
 ---
 
+## C09: Single-stage HP defrost = EnergyPlus timed reverse-cycle model (F31, F32)
+- Date / approved by: 12/13/2026, Abir
+- Validation Board finding(s): F31, F32 (addressed); F33 (PLF coefficients matched)
+- Script / functions: `6_HybHP_Modeling_09282026.py`, `add_cooling_sized_hp_heating()`,
+  `add_heating_sized_hp_heating()`
+- Before:
+  - Capacity loss below 40 F: `DefrostCap = (0.0019*T^2 - 0.2303*T + 7.184) * size / 48`, from OAT only.
+  - Defrost kWh `(0.000127*T^2 - 0.0158*T + 0.514) * size / 48` added in every heating hour below 40 F,
+    whether the unit ran 5% or 100% of the hour.
+  - Capacity check used capacity after the defrost loss, but "Runtime" (really PLR) used capacity before it.
+  - HS PLF linear branch used rounded coefficients (0.084 / 0.87).
+- After (EnergyPlus DXCoils, as used by ResStock / OpenStudio-HPXML), at OAT <= 40 F:
+  - Coil temp `0.82*T_out - 8.589` (C); `dW = max(1e-6, W_out - W_sat(coil))`, W_out from the hourly RH.
+  - Capacity multiplier `0.909 - 107.33*dW`; input power multiplier `0.90 - 36.45*dW`.
+  - `AdjustedHeatCap = RealHeatCap * CapMult`; capacity check and PLR both use it.
+  - `RTF = PLR / PLF` (true compressor on-time; PLF = cycling COP / steady COP, so on-time = PLR / PLF).
+  - `COP_Adj = COP_SS * PLF * CapMult / PwrMult` (same as EnergyPlus power = RealCap / COP_SS * RTF * PwrMult).
+  - Defrost kWh `= 0.1528 * (size / 3.413 / 1.01667) * 0.058333 * RTF`, only while the compressor runs.
+  - HS HP Mode 2 (HP + strip): PLR = PLF = RTF = 1; C06 backup logic unchanged.
+  - HS PLF linear branch now 0.0844 / 0.8732 (same as CS HP and cooling).
+- New columns: `HP_CS/HS_Frost_dW`, `_Defrost_CapMult`, `_Defrost_PwrMult`, `_PLR`, `_RTF`.
+- **Removed:** columns `HP_CS_DefrostCap`, `HP_HS_DefrostCap` (report only, no readers) and
+  `HP_CS_Runtime`, `HP_HS_Runtime` (renamed `_PLR`; a true runtime is now `_RTF`). The OAT-only
+  DefrostCap and defrost-kWh polynomials are no longer used.
+- Not changed: capacity and COP curves, PLF curve shape, hybrid either/or logic, strip staging.
+- Why: frost builds only while the compressor runs and depends on outdoor humidity; the old method
+  charged a fixed kWh every cold hour and double-penalized frost through a low PLR.
+- Note: `check_6_heat_pump_power.py` still re-implements the pre-C01 model (36/60 MBH sizes, old curves),
+  so it no longer matches Script 6. Not updated in this change.
+- Impact (Chicago 1980 1800 sq ft, vs C08):
+  - 9 HSPF ASHP: defrost 1,070 -> 242 kWh, backup 166 -> 19 kWh, total 10,123 -> 9,207 kWh,
+    $1,316 -> $1,197/yr, 15-yr cost vs AFUE-95 $10,059 -> $8,273, peak 14 -> 11 kW.
+  - CS HP: defrost 186 -> 106 kWh. HP-covers-load hours: CS 4,303 -> 4,267, HS Mode 1 5,121 -> 5,164,
+    HS Mode 2 60 -> 17.
+  - HYB2 Switchover-30/35 F: -215 / -101 kWh, -$28 / -$13 per yr. HYB1 Switchover-35 F: +22 kWh, +$3/yr
+    (humid hours near freezing now cost more compressor power, less defrost).
+  - HYB1/HYB2 Smart Control-Emission: more hours on the HP (HYB2 gas 55,570 -> 51,245 kBtu), cost +$4 / +$23 per yr.
+  - Defrost multipliers in HS operating hours <= 40 F: CapMult 0.65-0.91 (mean 0.84), PwrMult 0.81-0.90.
+  - See `validation/C09/comparison.md` (run with `--before C08`).
+- Commit: C09
+
 ## C08: HS HP heating COP uses the CS HP curve (F37)
 - Date / approved by: 12/13/2026, Abir
 - Validation Board finding(s): F37 (new), related F33

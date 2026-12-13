@@ -798,47 +798,87 @@ def add_furnace_calculations(df: pd.DataFrame, furnace_size_mbh: float) -> pd.Da
 
 
 def add_cooling_sized_hp_heating(df: pd.DataFrame, hp_size_mbh: float) -> pd.DataFrame:
-    """Add heating-mode performance for the cooling-sized heat pump."""
+    """Add heating-mode performance for the cooling-sized heat pump.
+
+    C09 (12/13/2026): EnergyPlus timed reverse-cycle defrost (DXCoils, as used by
+    ResStock/OpenStudio-HPXML). Frost penalty depends on outdoor humidity, PLR is on
+    defrost-adjusted capacity, and defrost energy scales with compressor runtime (RTF).
+    """
+    heating = df["SH_MBH"] > 0
+
+    # Step A. Steady-state capacity and COP, no frost (curves unchanged)
     df["HP_CS_RealHeatCap"] = np.where(
-        df["SH_MBH"] > 0,
+        heating,
         (0.000998 * df["OAT_F"] ** 2 + 0.181 * df["OAT_F"] + 7.15) * hp_size_mbh / 18,
         0.0,
     )
-    df["HP_CS_DefrostCap"] = np.where(
-        df["OAT_F"] < 40,
-        (0.0019 * df["OAT_F"] ** 2 - 0.2303 * df["OAT_F"] + 7.184) * hp_size_mbh / 48,
-        0.0,
-    )
-    df["HP_CS_AdjustedHeatCap"] = df["HP_CS_RealHeatCap"] - df["HP_CS_DefrostCap"]
     df["HP_CS_COP_SS"] = np.where(
-        df["SH_MBH"] > 0,
+        heating,
         0.000119 * df["OAT_F"] ** 2 + 0.0417 * df["OAT_F"] + 1.75,
         0.0,
     )
+
+    # Step B. Frost on the outdoor coil (EnergyPlus), only at OAT <= 40 F
+    #   coil temp = 0.82 * T_out - 8.589 (C); dW = outdoor W - saturated W at coil temp
+    #   capacity multiplier = 0.909 - 107.33 * dW ; input power multiplier = 0.90 - 36.45 * dW
+    t_out_c = (df["OAT_F"] - 32.0) / 1.8
+    t_coil_c = 0.82 * t_out_c - 8.589
+    p_ws_out = np.where(
+        t_out_c >= 0,
+        0.61094 * np.exp(17.625 * t_out_c / (t_out_c + 243.04)),
+        0.61115 * np.exp(22.452 * t_out_c / (t_out_c + 272.55)),
+    )
+    p_ws_coil = np.where(
+        t_coil_c >= 0,
+        0.61094 * np.exp(17.625 * t_coil_c / (t_coil_c + 243.04)),
+        0.61115 * np.exp(22.452 * t_coil_c / (t_coil_c + 272.55)),
+    )
+    p_v_out = df["RH"].fillna(0.0).clip(lower=0.0, upper=100.0) / 100.0 * p_ws_out
+    w_out = 0.622 * p_v_out / (101.325 - p_v_out)
+    w_coil = 0.622 * p_ws_coil / (101.325 - p_ws_coil)
+    frosting = heating & (df["OAT_F"] <= 40)
+    df["HP_CS_Frost_dW"] = np.where(frosting, np.maximum(1e-6, w_out - w_coil), 0.0)
+    df["HP_CS_Defrost_CapMult"] = np.where(frosting, 0.909 - 107.33 * df["HP_CS_Frost_dW"], 1.0)
+    df["HP_CS_Defrost_PwrMult"] = np.where(frosting, 0.90 - 36.45 * df["HP_CS_Frost_dW"], 1.0)
+
+    # Step C. Capacity after the defrost loss
+    df["HP_CS_AdjustedHeatCap"] = df["HP_CS_RealHeatCap"] * df["HP_CS_Defrost_CapMult"]
+
+    # Step D. HP must carry the whole load (hybrid: otherwise furnace)
     df["HP_CS_CanMeetLoad"] = np.where(
-        (df["SH_MBH"] > 0) & (df["HP_CS_AdjustedHeatCap"] > df["SH_MBH"]),
+        heating & (df["HP_CS_AdjustedHeatCap"] > df["SH_MBH"]),
         1,
         0,
     )
-    df["HP_CS_Runtime"] = np.where(
-        df["HP_CS_CanMeetLoad"] == 1,
-        df["SH_MBH"] / df["HP_CS_RealHeatCap"],
-        0.0,
-    )
+    on = df["HP_CS_CanMeetLoad"] == 1
+
+    # Step E. PLR on adjusted capacity, PLF (same curve as cooling), RTF = PLR / PLF
+    df["HP_CS_PLR"] = np.where(on, df["SH_MBH"] / df["HP_CS_AdjustedHeatCap"], 0.0)
     df["HP_CS_PLF"] = np.where(
-        df["HP_CS_Runtime"] < 0.5,
-        1.81 * df["HP_CS_Runtime"] ** 3 - 3.59 * df["HP_CS_Runtime"] ** 2 + 2.37 * df["HP_CS_Runtime"] + 0.406,
-        0.0844 * df["HP_CS_Runtime"] + 0.8732,
-    ) * df["HP_CS_CanMeetLoad"]
-    df["HP_CS_COP_Adj"] = df["HP_CS_COP_SS"] * df["HP_CS_CanMeetLoad"] * df["HP_CS_PLF"]
-    df["HP_CS_Elec_Heating_kWh"] = np.where(
-        df["HP_CS_CanMeetLoad"] > 0,
-        df["SH_MBH"] / df["HP_CS_COP_Adj"] / KWH_TO_KBTU,
+        on,
+        np.where(
+            df["HP_CS_PLR"] < 0.5,
+            1.81 * df["HP_CS_PLR"] ** 3 - 3.59 * df["HP_CS_PLR"] ** 2 + 2.37 * df["HP_CS_PLR"] + 0.406,
+            0.0844 * df["HP_CS_PLR"] + 0.8732,
+        ),
         0.0,
     )
+    df["HP_CS_RTF"] = np.where(on, np.minimum(df["HP_CS_PLR"] / df["HP_CS_PLF"], 1.0), 0.0)
+
+    # Step F. Compressor energy. EnergyPlus power = (RealCap / COP_SS) * RTF * PwrMult,
+    #         which equals load / (COP_SS * PLF * CapMult / PwrMult)
+    df["HP_CS_COP_Adj"] = np.where(
+        on,
+        df["HP_CS_COP_SS"] * df["HP_CS_PLF"] * df["HP_CS_Defrost_CapMult"] / df["HP_CS_Defrost_PwrMult"],
+        0.0,
+    )
+    df["HP_CS_Elec_Heating_kWh"] = np.where(on, df["SH_MBH"] / df["HP_CS_COP_Adj"] / KWH_TO_KBTU, 0.0)
+
+    # Step G. Defrost energy, only while the compressor runs:
+    #         defrost EIR 0.1528 * rated kW / 1.01667 * defrost time fraction 0.058333 * RTF
     df["HP_CS_Elec_Defrost_kWh"] = np.where(
-        (df["HP_CS_CanMeetLoad"] == 1) & (df["OAT_F"] < 40),
-        (0.000127 * df["OAT_F"] ** 2 - 0.0158 * df["OAT_F"] + 0.514) * hp_size_mbh / 48,
+        on & frosting,
+        0.1528 * (hp_size_mbh / KWH_TO_KBTU / 1.01667) * 0.058333 * df["HP_CS_RTF"],
         0.0,
     )
     df["HP_CS_Elec_Total_kWh"] = df["HP_CS_Elec_Heating_kWh"] + df["HP_CS_Elec_Defrost_kWh"]
@@ -846,35 +886,62 @@ def add_cooling_sized_hp_heating(df: pd.DataFrame, hp_size_mbh: float) -> pd.Dat
 
 
 def add_heating_sized_hp_heating(df: pd.DataFrame, hp_size_mbh: float) -> pd.DataFrame:
-    """Add heating-mode performance for the heating-sized ASHP."""
+    """Add heating-mode performance for the heating-sized ASHP.
+
+    C09 (12/13/2026): same EnergyPlus timed reverse-cycle defrost as the CS HP.
+    """
+    heating = df["SH_MBH"] > 0
+
+    # Step A. Steady-state capacity and COP, no frost
     df["HP_HS_RealHeatCap"] = np.where(
-        df["SH_MBH"] > 0,
+        heating,
         (0.00327 * df["OAT_F"] ** 2 + 0.596 * df["OAT_F"] + 24.3) * hp_size_mbh / 60,
         0.0,
     )
-    df["HP_HS_DefrostCap"] = np.where(
-        df["OAT_F"] < 40,
-        (0.0019 * df["OAT_F"] ** 2 - 0.23 * df["OAT_F"] + 7.18) * hp_size_mbh / 48,
-        0.0,
-    )
-    df["HP_HS_AdjustedHeatCap"] = df["HP_HS_RealHeatCap"] - df["HP_HS_DefrostCap"]
     # C08 (12/13/2026): same heating COP curve as the CS HP (same SEER 15 single-stage unit).
     # Was 0.0000838*T^2 + 0.0371*T + 1.69, which ran 6-10% below the CS HP curve.
     df["HP_HS_COP_SS"] = np.where(
-        df["SH_MBH"] > 0,
+        heating,
         0.000119 * df["OAT_F"] ** 2 + 0.0417 * df["OAT_F"] + 1.75,
         0.0,
     )
 
-    # HP cap < SH -> Mode 2, else Mode 1, SH = 0 then Mode 0
+    # Step B. Frost on the outdoor coil (EnergyPlus), only at OAT <= 40 F
+    t_out_c = (df["OAT_F"] - 32.0) / 1.8
+    t_coil_c = 0.82 * t_out_c - 8.589
+    p_ws_out = np.where(
+        t_out_c >= 0,
+        0.61094 * np.exp(17.625 * t_out_c / (t_out_c + 243.04)),
+        0.61115 * np.exp(22.452 * t_out_c / (t_out_c + 272.55)),
+    )
+    p_ws_coil = np.where(
+        t_coil_c >= 0,
+        0.61094 * np.exp(17.625 * t_coil_c / (t_coil_c + 243.04)),
+        0.61115 * np.exp(22.452 * t_coil_c / (t_coil_c + 272.55)),
+    )
+    p_v_out = df["RH"].fillna(0.0).clip(lower=0.0, upper=100.0) / 100.0 * p_ws_out
+    w_out = 0.622 * p_v_out / (101.325 - p_v_out)
+    w_coil = 0.622 * p_ws_coil / (101.325 - p_ws_coil)
+    frosting = heating & (df["OAT_F"] <= 40)
+    df["HP_HS_Frost_dW"] = np.where(frosting, np.maximum(1e-6, w_out - w_coil), 0.0)
+    df["HP_HS_Defrost_CapMult"] = np.where(frosting, 0.909 - 107.33 * df["HP_HS_Frost_dW"], 1.0)
+    df["HP_HS_Defrost_PwrMult"] = np.where(frosting, 0.90 - 36.45 * df["HP_HS_Frost_dW"], 1.0)
+
+    # Step C. Capacity after the defrost loss
+    df["HP_HS_AdjustedHeatCap"] = df["HP_HS_RealHeatCap"] * df["HP_HS_Defrost_CapMult"]
+
+    # Step D. Mode 0: no load; Mode 1: HP meets the whole load; Mode 2: HP + electric backup
     df["HP_HS_Mode"] = np.where(
-        df["SH_MBH"] > 0,
+        heating,
         np.where(df["HP_HS_AdjustedHeatCap"] < df["SH_MBH"], 2, 1),
         0,
     )
-    df["HP_HS_Runtime"] = np.where(
+
+    # Step E. PLR on adjusted capacity, PLF (same curve as CS HP and cooling), RTF = PLR / PLF.
+    #         Mode 2: HP runs the full hour (PLR = PLF = RTF = 1).
+    df["HP_HS_PLR"] = np.where(
         df["HP_HS_Mode"] == 1,
-        df["SH_MBH"] / df["HP_HS_RealHeatCap"],
+        df["SH_MBH"] / df["HP_HS_AdjustedHeatCap"],
         np.where(df["HP_HS_Mode"] == 2, 1.0, 0.0),
     )
     df["HP_HS_PLF"] = np.where(
@@ -883,17 +950,24 @@ def add_heating_sized_hp_heating(df: pd.DataFrame, hp_size_mbh: float) -> pd.Dat
         np.where(
             df["HP_HS_Mode"] == 1,
             np.where(
-                df["HP_HS_Runtime"] < 0.5,
-                1.81 * df["HP_HS_Runtime"] ** 3 - 3.59 * df["HP_HS_Runtime"] ** 2 + 2.37 * df["HP_HS_Runtime"] + 0.406,
-                0.084 * df["HP_HS_Runtime"] + 0.87,
+                df["HP_HS_PLR"] < 0.5,
+                1.81 * df["HP_HS_PLR"] ** 3 - 3.59 * df["HP_HS_PLR"] ** 2 + 2.37 * df["HP_HS_PLR"] + 0.406,
+                0.0844 * df["HP_HS_PLR"] + 0.8732,
             ),
             0.0,
         ),
     )
+    df["HP_HS_RTF"] = np.where(
+        df["HP_HS_Mode"] > 0,
+        np.minimum(df["HP_HS_PLR"] / df["HP_HS_PLF"].where(df["HP_HS_PLF"] > 0, 1.0), 1.0),
+        0.0,
+    )
+
+    # Step F. Compressor energy: effective COP = COP_SS * PLF * CapMult / PwrMult
     df["HP_HS_COP_Adj"] = np.where(
-        df["HP_HS_Mode"] == 2,
-        df["HP_HS_COP_SS"],
-        df["HP_HS_COP_SS"] * df["HP_HS_Mode"] * df["HP_HS_PLF"],
+        df["HP_HS_Mode"] > 0,
+        df["HP_HS_COP_SS"] * df["HP_HS_PLF"] * df["HP_HS_Defrost_CapMult"] / df["HP_HS_Defrost_PwrMult"],
+        0.0,
     )
 
     # C06 (12/12/2026, F10): standalone HP + electric backup, no compressor lockout.
@@ -919,9 +993,10 @@ def add_heating_sized_hp_heating(df: pd.DataFrame, hp_size_mbh: float) -> pd.Dat
         0.0,
     )
 
+    # Step G. Defrost energy, only while the compressor runs (scaled by RTF)
     df["HP_HS_Elec_Defrost_kWh"] = np.where(
-        (df["HP_HS_Mode"] > 0) & (df["OAT_F"] < 40),
-        (0.000127 * df["OAT_F"] ** 2 - 0.0158 * df["OAT_F"] + 0.51) * hp_size_mbh / 48,
+        (df["HP_HS_Mode"] > 0) & frosting,
+        0.1528 * (hp_size_mbh / KWH_TO_KBTU / 1.01667) * 0.058333 * df["HP_HS_RTF"],
         0.0,
     )
 
