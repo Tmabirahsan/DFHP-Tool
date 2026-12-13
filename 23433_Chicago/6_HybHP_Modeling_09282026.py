@@ -1007,138 +1007,103 @@ def add_heating_sized_hp_heating(df: pd.DataFrame, hp_size_mbh: float) -> pd.Dat
 
 
 def add_ccashp_heating(df: pd.DataFrame, hp_size_mbh: float) -> pd.DataFrame:
-    """Add heating-mode performance for the cold-climate ASHP."""
+    """Add heating-mode performance for the cold-climate ASHP.
 
-    # Adjust units capacity using capacity derate curve (non-normalized)
-    
+    C10 (12/13/2026): defrost capacity loss and defrost energy use the same EnergyPlus
+    timed reverse-cycle model as the single-stage HPs (C09). Replaces the frost-risk counter.
+    """
+    active = df["SH_MBH"] > 0
+
+    # Step A. Full-speed capacity, no frost (curve unchanged)
     df["ccASHP_RealHeatCap"] = np.where(
-        df["SH_MBH"] > 0,
+        active,
         (0.34 * df["OAT_F"] + 28) * hp_size_mbh / 48,
         0.0,
     )
 
-    # check mode and backup, if SH>0 and ccASHP_Cap<SH --> Mode 2; if SH > 0 and ccASHP > SH : Mode 1; otherwise Mode 0
-    # Mode 1 : HP covers load alone, Mode 2: ccASHP covers part of the load and remainder is covered using the electric strip heating
-    
+    # Step B. Frost on the outdoor coil (EnergyPlus, same as C09), only at OAT <= 40 F
+    t_out_c = (df["OAT_F"] - 32.0) / 1.8
+    t_coil_c = 0.82 * t_out_c - 8.589
+    p_ws_out = np.where(
+        t_out_c >= 0,
+        0.61094 * np.exp(17.625 * t_out_c / (t_out_c + 243.04)),
+        0.61115 * np.exp(22.452 * t_out_c / (t_out_c + 272.55)),
+    )
+    p_ws_coil = np.where(
+        t_coil_c >= 0,
+        0.61094 * np.exp(17.625 * t_coil_c / (t_coil_c + 243.04)),
+        0.61115 * np.exp(22.452 * t_coil_c / (t_coil_c + 272.55)),
+    )
+    p_v_out = df["RH"].fillna(0.0).clip(lower=0.0, upper=100.0) / 100.0 * p_ws_out
+    w_out = 0.622 * p_v_out / (101.325 - p_v_out)
+    w_coil = 0.622 * p_ws_coil / (101.325 - p_ws_coil)
+    frosting = active & (df["OAT_F"] <= 40)
+    df["ccASHP_Frost_dW"] = np.where(frosting, np.maximum(1e-6, w_out - w_coil), 0.0)
+    df["ccASHP_Defrost_CapMult"] = np.where(frosting, 0.909 - 107.33 * df["ccASHP_Frost_dW"], 1.0)
+    df["ccASHP_Defrost_PwrMult"] = np.where(frosting, 0.90 - 36.45 * df["ccASHP_Frost_dW"], 1.0)
+
+    # Step C. Capacity after the defrost loss
+    df["ccASHP_AdjustedHeatCap"] = df["ccASHP_RealHeatCap"] * df["ccASHP_Defrost_CapMult"]
+
+    # Step D. Mode 1: HP covers the load alone; Mode 2: HP at full speed + electric strip; Mode 0: no load
     df["ccASHP_Mode"] = np.where(
-        df["SH_MBH"] > 0,
-        np.where(df["ccASHP_RealHeatCap"] < df["SH_MBH"], 2, 1),
+        active,
+        np.where(df["ccASHP_AdjustedHeatCap"] < df["SH_MBH"], 2, 1),
         0,
     )
 
-    # check the compressor speed (VRF), the VRF_min is 0.2, first condition is to check if Mode is 1, for Mode 2 the VRF is by default 1, finally if there is no load then the VRF is set to 0
-    # PLR is set to the load/capacity fraction when the VRF=0.2, otherwise it is set to 1
-    df["ccASHP_VRF"] = np.where(
-        df["ccASHP_Mode"] == 1,
-        np.maximum(df["SH_MBH"] / df["ccASHP_RealHeatCap"], 0.2),
-        np.where(df["SH_MBH"] > df["ccASHP_RealHeatCap"], 1.0, 0.0),
-    )
+    # Step E. Compressor speed (VRF, minimum 0.2) and load fraction of full speed (PLR)
     df["ccASHP_PLR"] = np.where(
-        df["SH_MBH"] > 0,
-        np.where(df["ccASHP_VRF"] == 0.2, df["SH_MBH"] / df["ccASHP_RealHeatCap"], 1.0),
-        0.0,
+        df["ccASHP_Mode"] == 1,
+        df["SH_MBH"] / df["ccASHP_AdjustedHeatCap"],
+        np.where(df["ccASHP_Mode"] == 2, 1.0, 0.0),
+    )
+    df["ccASHP_VRF"] = np.where(df["ccASHP_Mode"] > 0, np.maximum(df["ccASHP_PLR"], 0.2), 0.0)
+    cycling = (df["ccASHP_Mode"] == 1) & (df["ccASHP_PLR"] < 0.2)
+
+    # Step F. Cycling below minimum speed. Load fraction of minimum-speed output x = PLR / 0.2,
+    #         PLF and RTF as for the single-stage HPs. Above minimum speed: PLF = RTF = 1.
+    #         (C11 sets the PLF curve; C10 keeps the existing low-load cubic.)
+    df["ccASHP_PLF"] = np.where(
+        cycling,
+        43.92 * df["ccASHP_PLR"] ** 3 - 36.78 * df["ccASHP_PLR"] ** 2 + 9.82 * df["ccASHP_PLR"] + 0.011,
+        np.where(df["ccASHP_Mode"] > 0, 1.0, 0.0),
+    )
+    df["ccASHP_RTF"] = np.where(
+        cycling,
+        np.minimum((df["ccASHP_PLR"] / 0.2) / df["ccASHP_PLF"], 1.0),
+        np.where(df["ccASHP_Mode"] > 0, 1.0, 0.0),
     )
 
-    # Adjust the COP based on the OAT
+    # Step G. Effective COP = base COP * PLF * CapMult / PwrMult (EnergyPlus, same as C09)
     base_cop = (
         -0.00000736 * df["OAT_F"] ** 3
         + 0.000827 * df["OAT_F"] ** 2
         + 0.0237 * df["OAT_F"]
         + 1.73
     )
-    df["ccASHP_PLF"] = 0.0
-    active = df["SH_MBH"] > 0
-    low_plr = active & (df["ccASHP_PLR"] < 0.2)
-    normal_plr = active & ~low_plr
-
-    df.loc[low_plr, "ccASHP_PLF"] = (
-        43.92 * df.loc[low_plr, "ccASHP_PLR"] ** 3
-        - 36.78 * df.loc[low_plr, "ccASHP_PLR"] ** 2
-        + 9.82 * df.loc[low_plr, "ccASHP_PLR"]
-        + 0.011
-    )
-
-    # Note: this does not do anything- during normal PLR (PLR==1) this results in the same result 0.97, as a resut the current code does not improve variable speed COP for VSHP at lower inverter speed
-    df.loc[normal_plr, "ccASHP_PLF"] = 0.0613 * np.log(df.loc[normal_plr, "ccASHP_PLR"]) + 0.9728
-
     df["ccASHP_COP"] = np.where(
-        active,
-        np.where(df["ccASHP_VRF"] <= 0.2, base_cop * df["ccASHP_PLF"], base_cop),
+        df["ccASHP_Mode"] > 0,
+        base_cop * df["ccASHP_PLF"] * df["ccASHP_Defrost_CapMult"] / df["ccASHP_Defrost_PwrMult"],
         0.0,
     )
+
+    # Step H. Electric strip covers the shortfall in Mode 2
     df["ccASHP_BackupHeat_MBH"] = np.where(
         df["ccASHP_Mode"] == 2,
-        df["SH_MBH"] - df["ccASHP_RealHeatCap"],
+        df["SH_MBH"] - df["ccASHP_AdjustedHeatCap"],
         0.0,
     )
-    # ccASHP defrost calculation using frost-risk accumulation
-    rh = df["RH"].fillna(0.0).clip(lower=0.0, upper=100.0)
 
-    # Step A. Runtime factor = ccASHP PLR
-    df["ccASHP_Defrost_RuntimeFactor"] = df["ccASHP_PLR"]
-
-    # Step B. Possibility of defrost
-    df["ccASHP_Defrost_Possible"] = np.where(
-        (df["OAT_F"] < 40) & active,
-        1,
-        0,
-    )
-
-    # Step C. Frost risk rate, per hour
-    df["ccASHP_FrostRiskRate_per_hr"] = np.where(
-        df["ccASHP_Defrost_Possible"] == 0,
+    # Step I. Defrost energy, only while the compressor runs, scaled by compressor speed:
+    #         defrost EIR 0.1528 * rated kW / 1.01667 * defrost time fraction 0.058333 * VRF * RTF
+    df["ccASHP_Elec_Defrost_kWh"] = np.where(
+        frosting & (df["ccASHP_Mode"] > 0),
+        0.1528 * (hp_size_mbh / KWH_TO_KBTU / 1.01667) * 0.058333 * df["ccASHP_VRF"] * df["ccASHP_RTF"],
         0.0,
-        np.where(
-            rh < 80.0,
-            1.0 / 2.5,
-            1.0 / (np.maximum(-8.3333 * rh + 810.0, 60.0) / 60.0),
-        ),
     )
 
-    # Steps D-G need an hour-by-hour loop because frost risk carries over
-    # from the previous hour.
-    n = len(df)
-    risk_start = np.zeros(n, dtype=float)
-    risk_before_defrost = np.zeros(n, dtype=float)
-    defrost_happens = np.zeros(n, dtype=int)
-    risk_end = np.zeros(n, dtype=float)
-    defrost_energy = np.zeros(n, dtype=float)
-
-    current_risk_level = 0.0
-    runtime_factor = df["ccASHP_Defrost_RuntimeFactor"].to_numpy(dtype=float)
-    risk_rate = df["ccASHP_FrostRiskRate_per_hr"].to_numpy(dtype=float)
-    rh_values = rh.to_numpy(dtype=float)
-
-    for i in range(n):
-        # Step D. Frost risk level at beginning of current hour
-        risk_start[i] = current_risk_level
-
-        # Step E. Frost risk level before defrost
-        risk_before_defrost[i] = risk_start[i] + runtime_factor[i] * risk_rate[i]
-
-        # Step F. Whether defrost happens
-        if risk_before_defrost[i] >= 1.0:
-            defrost_happens[i] = 1
-
-            # Step G. Frost risk level at end of current hour
-            risk_end[i] = max(0.0, risk_before_defrost[i] - 1.0)
-
-            # Step H. Defrost energy consumption
-            defrost_energy[i] = max(0.0, 0.0026 * rh_values[i] - 0.0651)
-        else:
-            defrost_happens[i] = 0
-            risk_end[i] = risk_before_defrost[i]
-            defrost_energy[i] = 0.0
-
-        current_risk_level = risk_end[i]
-
-    df["ccASHP_FrostRiskLevel_Start"] = risk_start
-    df["ccASHP_FrostRiskLevel_BeforeDefrost"] = risk_before_defrost
-    df["ccASHP_Defrost_Happens"] = defrost_happens
-    df["ccASHP_FrostRiskLevel_End"] = risk_end
-    df["ccASHP_Elec_Defrost_kWh"] = defrost_energy
-
-    # Step I. Use the new defrost energy in total ccASHP electricity.
+    # Step J. Total ccASHP electricity (formula unchanged)
     df["ccASHP_Elec_Total_kWh"] = np.where(
         active,
         ((df["SH_MBH"] - df["ccASHP_BackupHeat_MBH"]) / KWH_TO_KBTU) / df["ccASHP_COP"]

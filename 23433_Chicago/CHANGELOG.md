@@ -37,6 +37,41 @@ leave results identical (dead code, unused constants and columns). `Nxx` = revie
 
 ---
 
+## C10: ccASHP heating defrost and capacity loss = same EnergyPlus model as C09 (F07, F34)
+- Date / approved by: 12/13/2026, Abir
+- Validation Board finding(s): F07, F34 (ccASHP part); F06 continues in C11
+- Script / function: `6_HybHP_Modeling_09282026.py`, `add_ccashp_heating()`
+- Before:
+  - No defrost capacity loss: Mode (HP alone vs HP + strip), backup and HYB3 availability used full capacity.
+  - Defrost kWh from a frost-risk counter: risk builds by PLR x RH-based fill rate below 40 F; one event per
+    unit of risk at `0.0026*RH - 0.0651` kWh, independent of unit size.
+  - Minimum-speed test `VRF == 0.2` (float equality); unused log PLF for PLR >= 0.2 (see N01).
+- After (per hour):
+  - Frost multipliers at OAT <= 40 F, identical to C09: `CapMult = 0.909 - 107.33*dW`, `PwrMult = 0.90 - 36.45*dW`.
+  - `AdjustedHeatCap = RealHeatCap * CapMult`; Mode and backup (`SH - AdjustedHeatCap`) use it.
+  - `PLR = SH / AdjustedHeatCap` (fraction of full speed), `VRF = max(PLR, 0.2)`, cycling when PLR < 0.2.
+  - Cycling: `RTF = (PLR / 0.2) / PLF` (on-time at minimum speed); above minimum speed PLF = RTF = 1.
+    PLF curve unchanged in C10 (low-load cubic); replaced in C11.
+  - `COP = base_COP * PLF * CapMult / PwrMult`.
+  - Defrost kWh `= 0.1528 * (size / 3.413 / 1.01667) * 0.058333 * VRF * RTF` (OAT <= 40 F, compressor running).
+- New columns: `ccASHP_Frost_dW`, `_Defrost_CapMult`, `_Defrost_PwrMult`, `_AdjustedHeatCap`, `_RTF`.
+- **Removed:** frost-risk counter (Steps A-H and the hour-by-hour loop) and its columns
+  `ccASHP_Defrost_RuntimeFactor`, `_Defrost_Possible`, `_FrostRiskRate_per_hr`, `_FrostRiskLevel_Start`,
+  `_FrostRiskLevel_BeforeDefrost`, `_FrostRiskLevel_End`, `_Defrost_Happens`; the unused log-PLF line;
+  the `VRF == 0.2` test. No other script read these columns.
+- Kept (same name and meaning): `ccASHP_Mode`, `_COP` (effective COP), `_BackupHeat_MBH`, `_Elec_Defrost_kWh`,
+  `_Elec_Total_kWh`. Checked: the strategy breakdown (heating + backup + defrost) equals `ccASHP_Elec_Total_kWh`.
+- Not changed (flags, see Validation Board F38): capacity and base COP curves; no COP gain at reduced speed;
+  fixed 20% minimum speed at every OAT; strip backup has no capacity limit (simplifications, Abir).
+- Impact (Chicago 1980 1800 sq ft, vs C09):
+  - 10.5 HSPF ccASHP: defrost 91 -> 177 kWh, backup 0 -> 3 kWh (8 Mode 2 hours), total 8,581 -> 8,661 kWh,
+    $1,116 -> $1,126/yr, 15-yr cost vs AFUE-95 $8,611 -> $8,767. Peak 6 -> 11 kW (the 8 strip hours, 5 kW staging).
+  - HYB3: switchover -2 to +34 kWh, +/- $4/yr; Smart Control-Emission now uses the furnace more
+    (gas 20,927 -> 22,399 kBtu).
+  - HP-alone hours 5,181 -> 5,173. COP < 1 hours unchanged (420) until C11.
+  - See `validation/C10/comparison.md` (run with `--before C09`).
+- Commit: C10
+
 ## D3: Remove the stale Script 6 check script
 - Date / approved by: 12/13/2026, Abir
 - **Removed:** `check_6_heat_pump_power.py` and its output folder `my_checks/` (6 files: hourly/summary
