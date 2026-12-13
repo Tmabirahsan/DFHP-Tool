@@ -161,6 +161,9 @@
 # 3. If HP capacity is sufficient, use the fixed OAT switchover setpoint:
 #       OAT > switchover temperature  -> use HP
 #       OAT <= switchover temperature -> use furnace
+#
+# Model changes from 12/11/2026 onward are logged in CHANGELOG.md (C01, C02, ...). C12 replaces the 9/28/2026
+# COP King / Mild Master cycling derate and frost-risk defrost described above.
 
 
 
@@ -210,7 +213,6 @@ BACKUP_HEATER_MAX_KW = 20.0
 CCASHP_HEATING_CAPACITY_MULTIPLIER = 1.0 # the nomimal heating and cooling capacity of ccASHP is the same
 
 # COP King / Mild Master variable-capacity model assumptions.
-VARIABLE_HP_CYCLING_DEGRADATION_COEFF = 0.25
 VARIABLE_HP_HEATING_COP_OAT_F = np.array([-25.0, -10.0, -3.0, 5.0, 17.0, 34.0, 47.0, 54.0])
 VARIABLE_HP_COOLING_COP_OAT_F = np.array([77.0, 82.0, 95.0, 104.0, 113.0])
 
@@ -1493,124 +1495,53 @@ def _interp_cop_clamped(oat_f, oat_points_f: np.ndarray, cop_points: np.ndarray)
     return np.interp(oat, oat_points_f, cop_points)
 
 
-def _normalized_ccashp_cycling_cop_derate(load_to_min_capacity_ratio) -> np.ndarray:
-    """Return normalized ccASHP-like COP derate for variable-HP cycling.
-
-    Parameters
-    ----------
-    load_to_min_capacity_ratio:
-        Load / CapMin for hours below minimum modulation capacity.
-        The input is clipped to [0, 1].
-
-    Method
-    ------
-    The existing ccASHP low-load COP derate curve is evaluated over its
-    0-to-0.2 low-load range using:
-
-        equivalent_cc_plr = 0.2 * (Load / CapMin)
-
-        F(p) = 43.92*p^3 - 36.78*p^2 + 9.82*p + 0.011
-
-    The curve is normalized by F(0.2) so that:
-
-        derate = 1.0 when Load = CapMin
-
-    This preserves continuity between the cycling region and the normal
-    modulation region.
-    """
-    ratio = np.clip(np.asarray(load_to_min_capacity_ratio, dtype=float), 0.0, 1.0)
-    equivalent_cc_plr = 0.2 * ratio
-
-    raw_derate = (
-        43.92 * equivalent_cc_plr ** 3
-        - 36.78 * equivalent_cc_plr ** 2
-        + 9.82 * equivalent_cc_plr
-        + 0.011
-    )
-
-    normalization = (
-        43.92 * 0.2 ** 3
-        - 36.78 * 0.2 ** 2
-        + 9.82 * 0.2
-        + 0.011
-    )
-
-    return np.clip(raw_derate / normalization, 0.0, 1.0)
-
-
-def _add_variable_hp_defrost(
-    df: pd.DataFrame,
-    name: str,
-    active_mask,
-    runtime_fraction,
-) -> pd.DataFrame:
-    """Apply the same frost-risk accumulation method used by the existing ccASHP."""
-    rh = df["RH"].fillna(0.0).clip(lower=0.0, upper=100.0)
-    runtime = np.clip(np.asarray(runtime_fraction, dtype=float), 0.0, 1.0)
-    active = np.asarray(active_mask, dtype=bool)
-
-    df[f"{name}_Defrost_RuntimeFactor"] = runtime
-    df[f"{name}_Defrost_Possible"] = np.where((df["OAT_F"] < 40) & active, 1, 0)
-    df[f"{name}_FrostRiskRate_per_hr"] = np.where(
-        df[f"{name}_Defrost_Possible"] == 0,
-        0.0,
-        np.where(
-            rh < 80.0,
-            1.0 / 2.5,
-            1.0 / (np.maximum(-8.3333 * rh + 810.0, 60.0) / 60.0),
-        ),
-    )
-
-    n = len(df)
-    risk_start = np.zeros(n, dtype=float)
-    risk_before_defrost = np.zeros(n, dtype=float)
-    defrost_happens = np.zeros(n, dtype=int)
-    risk_end = np.zeros(n, dtype=float)
-    defrost_energy = np.zeros(n, dtype=float)
-
-    current_risk_level = 0.0
-    risk_rate = df[f"{name}_FrostRiskRate_per_hr"].to_numpy(dtype=float)
-    rh_values = rh.to_numpy(dtype=float)
-
-    for i in range(n):
-        risk_start[i] = current_risk_level
-        risk_before_defrost[i] = risk_start[i] + runtime[i] * risk_rate[i]
-
-        if risk_before_defrost[i] >= 1.0:
-            defrost_happens[i] = 1
-            risk_end[i] = max(0.0, risk_before_defrost[i] - 1.0)
-            defrost_energy[i] = max(0.0, 0.0026 * rh_values[i] - 0.0651)
-        else:
-            risk_end[i] = risk_before_defrost[i]
-
-        current_risk_level = risk_end[i]
-
-    df[f"{name}_FrostRiskLevel_Start"] = risk_start
-    df[f"{name}_FrostRiskLevel_BeforeDefrost"] = risk_before_defrost
-    df[f"{name}_Defrost_Happens"] = defrost_happens
-    df[f"{name}_FrostRiskLevel_End"] = risk_end
-    df[f"{name}_Elec_Defrost_kWh"] = defrost_energy
-    return df
-
-
 def add_variable_capacity_hp_heating(
     df: pd.DataFrame,
     hp_size_mbh: float,
     name: str,
     spec: Mapping[str, object],
 ) -> pd.DataFrame:
-    """Heating energy model for COP King or Mild Master using min/max capacity operation."""
+    """Heating energy model for COP King or Mild Master using min/max capacity operation.
+
+    C12 (12/13/2026): cycling PLF = Cd 0.40 with 0.7 floor (as ccASHP, C11); defrost capacity
+    loss and defrost energy = same EnergyPlus model as the single-stage HPs (C09) and ccASHP (C10).
+    """
     load = df["SH_MBH"].to_numpy(dtype=float)
     oat = df["OAT_F"].to_numpy(dtype=float)
     active = load > 0
 
+    # Step A. Max and min capacity, no frost (spec curves unchanged)
     cap_max = _polynomial_capacity_mbh(oat, hp_size_mbh, spec["heating_max_capacity_coeffs"])
     cap_min_raw = _polynomial_capacity_mbh(oat, hp_size_mbh, spec["heating_min_capacity_coeffs"])
-    # Physical guard: minimum capacity cannot exceed maximum capacity.  Keep the
-    # user-supplied maximum curve and collapse the modulation range when the raw
-    # minimum curve crosses above it.
+    # Physical guard: minimum capacity cannot exceed maximum capacity.
     cap_min = np.minimum(cap_min_raw, cap_max)
 
+    # Step B. Frost on the outdoor coil (EnergyPlus, same as C09/C10), only at OAT <= 40 F
+    t_out_c = (oat - 32.0) / 1.8
+    t_coil_c = 0.82 * t_out_c - 8.589
+    p_ws_out = np.where(
+        t_out_c >= 0,
+        0.61094 * np.exp(17.625 * t_out_c / (t_out_c + 243.04)),
+        0.61115 * np.exp(22.452 * t_out_c / (t_out_c + 272.55)),
+    )
+    p_ws_coil = np.where(
+        t_coil_c >= 0,
+        0.61094 * np.exp(17.625 * t_coil_c / (t_coil_c + 243.04)),
+        0.61115 * np.exp(22.452 * t_coil_c / (t_coil_c + 272.55)),
+    )
+    p_v_out = df["RH"].fillna(0.0).clip(lower=0.0, upper=100.0).to_numpy(dtype=float) / 100.0 * p_ws_out
+    w_out = 0.622 * p_v_out / (101.325 - p_v_out)
+    w_coil = 0.622 * p_ws_coil / (101.325 - p_ws_coil)
+    frosting = active & (oat <= 40)
+    frost_dw = np.where(frosting, np.maximum(1e-6, w_out - w_coil), 0.0)
+    cap_mult = np.where(frosting, 0.909 - 107.33 * frost_dw, 1.0)
+    pwr_mult = np.where(frosting, 0.90 - 36.45 * frost_dw, 1.0)
+
+    # Step C. Capacities after the defrost loss
+    adj_cap_max = cap_max * cap_mult
+    adj_cap_min = cap_min * cap_mult
+
+    # Step D. COP at max and min capacity (spec tables unchanged)
     cop_at_max = _interp_cop_clamped(
         oat,
         VARIABLE_HP_HEATING_COP_OAT_F,
@@ -1622,53 +1553,35 @@ def add_variable_capacity_hp_heating(
         np.asarray(spec["heating_cop_at_min_capacity"], dtype=float),
     )
 
+    # Step E. Operating region: cycling below min capacity, modulating between min and max, Mode 2 above max
     plr = np.zeros(len(df), dtype=float)
-    valid_min = active & (cap_min > 0)
-    plr[valid_min] = load[valid_min] / cap_min[valid_min]
+    valid_min = active & (adj_cap_min > 0)
+    plr[valid_min] = load[valid_min] / adj_cap_min[valid_min]
     plr[active & ~valid_min] = np.inf
 
-    cycling = active & (cap_min > 0) & (load < cap_min)
-    within_capacity = active & (cap_max > 0) & (load >= cap_min) & (load <= cap_max)
-    above_max = active & ((cap_max <= 0) | (load > cap_max))
+    cycling = active & (adj_cap_min > 0) & (load < adj_cap_min)
+    within_capacity = active & (adj_cap_max > 0) & (load >= adj_cap_min) & (load <= adj_cap_max)
+    above_max = active & ((adj_cap_max <= 0) | (load > adj_cap_max))
+    running = cycling | within_capacity | (above_max & (adj_cap_max > 0))
 
-    # Cycling COP derate below minimum modulation capacity.
-    #
-    # Use the shape of the existing ccASHP low-load COP derate curve, but
-    # normalize it so the derate factor reaches exactly 1.0 at Load = CapMin.
-    #
-    # Here PLR is defined as Load / CapMin, so cycling hours have 0 < PLR < 1.
+    # Step F. Cycling PLF below min capacity (C12): x = Load / CapMin,
+    #         PLF = max(1 - 0.40 * (1 - x), 0.7)  (RESNET Addendum 82 / ResStock, same as ccASHP C11).
+    #         RTF = x / PLF while cycling; 1 when modulating or at max.
     plf = np.ones(len(df), dtype=float)
-    plf[cycling] = _normalized_ccashp_cycling_cop_derate(plr[cycling])
+    plf[cycling] = np.maximum(1.0 - 0.40 * (1.0 - plr[cycling]), 0.7)
+    rtf = np.where(running, 1.0, 0.0)
+    rtf[cycling] = np.minimum(plr[cycling] / plf[cycling], 1.0)
 
-    # Defrost runtime factor (Method A).
-    #
-    # This RTF is used for frost-risk / defrost accumulation:
-    #   - below CapMin (cycling): RTF = Load / CapMax
-    #   - at/above CapMin with valid HP capacity: RTF = 1
-    #
-    # It is intentionally independent of the cycling COP derate factor above.
-    rtf = np.zeros(len(df), dtype=float)
-
-    cycling_with_capacity = cycling & (cap_max > 0)
-    rtf[cycling_with_capacity] = np.divide(
-        load[cycling_with_capacity],
-        cap_max[cycling_with_capacity],
-        out=np.zeros(np.count_nonzero(cycling_with_capacity), dtype=float),
-        where=cap_max[cycling_with_capacity] > 0,
-    )
-
-    continuous_operation = within_capacity | (above_max & (cap_max > 0))
-    rtf[continuous_operation] = 1.0
-    rtf = np.clip(rtf, 0.0, 1.0)
-
+    # Step G. COP: min-capacity COP x PLF when cycling; interpolated between min and max when modulating;
+    #         max-capacity COP above max. Then x CapMult / PwrMult (EnergyPlus frost multipliers).
     cop = np.zeros(len(df), dtype=float)
     cop[cycling] = plf[cycling] * cop_at_min[cycling]
 
-    modulation_span = cap_max - cap_min
+    modulation_span = adj_cap_max - adj_cap_min
     mod_fraction = np.ones(len(df), dtype=float)
     positive_span = within_capacity & (modulation_span > 0)
     mod_fraction[positive_span] = (
-        (load[positive_span] - cap_min[positive_span])
+        (load[positive_span] - adj_cap_min[positive_span])
         / modulation_span[positive_span]
     )
     mod_fraction = np.clip(mod_fraction, 0.0, 1.0)
@@ -1677,28 +1590,43 @@ def add_variable_capacity_hp_heating(
         + mod_fraction[within_capacity]
         * (cop_at_max[within_capacity] - cop_at_min[within_capacity])
     )
-    cop[above_max & (cap_max > 0)] = cop_at_max[above_max & (cap_max > 0)]
+    cop[above_max & (adj_cap_max > 0)] = cop_at_max[above_max & (adj_cap_max > 0)]
+    cop = cop * cap_mult / pwr_mult
 
-    hp_heat_provided = np.minimum(load, cap_max)
+    # Step H. Heat delivered by the HP and electric strip backup for the shortfall
+    hp_heat_provided = np.minimum(load, adj_cap_max)
     hp_heat_provided = np.where(active, np.maximum(hp_heat_provided, 0.0), 0.0)
-    backup_heat = np.where(active, np.maximum(load - cap_max, 0.0), 0.0)
+    backup_heat = np.where(active, np.maximum(load - adj_cap_max, 0.0), 0.0)
 
     hp_elec = np.zeros(len(df), dtype=float)
     valid_cop = active & (hp_heat_provided > 0) & (cop > 0)
     hp_elec[valid_cop] = (hp_heat_provided[valid_cop] / KWH_TO_KBTU) / cop[valid_cop]
     backup_elec = backup_heat / KWH_TO_KBTU
 
+    # Step I. Defrost energy, only while the compressor runs, scaled by compressor output and runtime:
+    #         0.1528 * rated kW / 1.01667 * 0.058333 * (operating capacity / max capacity) * RTF
+    operating_cap = np.where(cycling, adj_cap_min, hp_heat_provided)
+    speed_fraction = np.divide(
+        operating_cap, adj_cap_max, out=np.zeros(len(df), dtype=float), where=adj_cap_max > 0
+    )
+    defrost_elec = np.where(
+        frosting & running,
+        0.1528 * (hp_size_mbh / KWH_TO_KBTU / 1.01667) * 0.058333 * np.clip(speed_fraction, 0.0, 1.0) * rtf,
+        0.0,
+    )
+
     df[f"{name}_Heating_CapMax_MBH"] = np.where(active, cap_max, 0.0)
     df[f"{name}_Heating_CapMin_Raw_MBH"] = np.where(active, cap_min_raw, 0.0)
     df[f"{name}_Heating_CapMin_MBH"] = np.where(active, cap_min, 0.0)
+    df[f"{name}_Frost_dW"] = frost_dw
+    df[f"{name}_Defrost_CapMult"] = cap_mult
+    df[f"{name}_Defrost_PwrMult"] = pwr_mult
+    df[f"{name}_Heating_AdjCapMax_MBH"] = np.where(active, adj_cap_max, 0.0)
+    df[f"{name}_Heating_AdjCapMin_MBH"] = np.where(active, adj_cap_min, 0.0)
     df[f"{name}_Heating_COP_at_MaxCapacity"] = np.where(active, cop_at_max, 0.0)
     df[f"{name}_Heating_COP_at_MinCapacity"] = np.where(active, cop_at_min, 0.0)
     df[f"{name}_Heating_PLR"] = np.where(active, plr, 0.0)
-    # Keep Heating_PLF for backward compatibility. In the cycling region it now
-    # represents the normalized nonlinear COP derate factor rather than the old
-    # linear Cd-based PLF.
     df[f"{name}_Heating_PLF"] = np.where(active, plf, 0.0)
-    df[f"{name}_Heating_Cycling_COP_Derate"] = np.where(active, plf, 0.0)
     df[f"{name}_Heating_RTF"] = np.where(active, rtf, 0.0)
     df[f"{name}_Heating_COP"] = np.where(active, cop, 0.0)
     df[f"{name}_Heating_Provided_MBH"] = hp_heat_provided
@@ -1706,17 +1634,11 @@ def add_variable_capacity_hp_heating(
     df[f"{name}_Elec_Heating_kWh"] = hp_elec
     df[f"{name}_Elec_Backup_kWh"] = backup_elec
     df[f"{name}_Mode"] = np.select(
-        [~active, active & (load <= cap_max) & (cap_max > 0), active],
+        [~active, active & (load <= adj_cap_max) & (adj_cap_max > 0), active],
         [0, 1, 2],
         default=0,
     )
-
-    df = _add_variable_hp_defrost(
-        df,
-        name=name,
-        active_mask=active & (hp_heat_provided > 0),
-        runtime_fraction=rtf,
-    )
+    df[f"{name}_Elec_Defrost_kWh"] = defrost_elec
     df[f"{name}_Elec_Total_kWh"] = (
         df[f"{name}_Elec_Heating_kWh"]
         + df[f"{name}_Elec_Backup_kWh"]
@@ -1760,32 +1682,15 @@ def add_variable_capacity_hp_cooling(
     within_capacity = active & (cap_max > 0) & (load >= cap_min) & (load <= cap_max)
     above_max = active & ((cap_max <= 0) | (load > cap_max))
 
-    # Cooling cycling COP derate below minimum modulation capacity.
-    #
-    # Use the same normalized ccASHP-like nonlinear low-load curve used for
-    # variable-HP heating. Here PLR is CoolingLoad / CoolingCapMin.
+    # Cooling cycling PLF below minimum capacity (C12): x = CoolingLoad / CoolingCapMin,
+    # PLF = max(1 - 0.40 * (1 - x), 0.7), same curve as heating and the ccASHP (C11).
     plf = np.ones(len(df), dtype=float)
-    plf[cycling] = _normalized_ccashp_cycling_cop_derate(plr[cycling])
+    plf[cycling] = np.maximum(1.0 - 0.40 * (1.0 - plr[cycling]), 0.7)
 
-    # Cooling runtime factor using Method A for consistency with heating:
-    #   - below CapMin (cycling): RTF = CoolingLoad / CoolingCapMax
-    #   - at/above CapMin with valid capacity: RTF = 1.0
-    #
-    # Cooling RTF is retained as an operating diagnostic; cooling electricity
-    # is calculated from delivered cooling and the derated COP below.
-    rtf = np.zeros(len(df), dtype=float)
-
-    cycling_with_capacity = cycling & (cap_max > 0)
-    rtf[cycling_with_capacity] = np.divide(
-        load[cycling_with_capacity],
-        cap_max[cycling_with_capacity],
-        out=np.zeros(np.count_nonzero(cycling_with_capacity), dtype=float),
-        where=cap_max[cycling_with_capacity] > 0,
-    )
-
-    continuous_operation = within_capacity | (above_max & (cap_max > 0))
-    rtf[continuous_operation] = 1.0
-    rtf = np.clip(rtf, 0.0, 1.0)
+    # Cooling runtime fraction (diagnostic only, same definition as heating, C12):
+    #   cycling: RTF = x / PLF (on-time at minimum capacity); modulating or at max: RTF = 1
+    rtf = np.where(within_capacity | (above_max & (cap_max > 0)), 1.0, 0.0)
+    rtf[cycling] = np.minimum(plr[cycling] / plf[cycling], 1.0)
 
     cop = np.zeros(len(df), dtype=float)
     cop[cycling] = plf[cycling] * cop_at_min[cycling]
@@ -1819,11 +1724,7 @@ def add_variable_capacity_hp_cooling(
     df[f"{name}_Cooling_COP_at_MaxCapacity"] = np.where(active, cop_at_max, 0.0)
     df[f"{name}_Cooling_COP_at_MinCapacity"] = np.where(active, cop_at_min, 0.0)
     df[f"{name}_Cooling_PLR"] = np.where(active, plr, 0.0)
-    # Keep Cooling_PLF for backward compatibility. In the cycling region it now
-    # contains the normalized nonlinear COP derate factor rather than the old
-    # linear Cd-based PLF.
     df[f"{name}_Cooling_PLF"] = np.where(active, plf, 0.0)
-    df[f"{name}_Cooling_Cycling_COP_Derate"] = np.where(active, plf, 0.0)
     df[f"{name}_Cooling_RTF"] = np.where(active, rtf, 0.0)
     df[f"{name}_Cooling_COP"] = np.where(active, cop, 0.0)
     df[f"{name}_Cooling_TotalCoolingProvided_MBH"] = cooling_provided

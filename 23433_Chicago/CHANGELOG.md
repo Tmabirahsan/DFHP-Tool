@@ -37,6 +37,48 @@ leave results identical (dead code, unused constants and columns). `Nxx` = revie
 
 ---
 
+## C12: COP King / Mild Master cycling curve (Cd 0.40) and defrost (EnergyPlus model) (F06, F07, F34)
+- Date / approved by: 12/13/2026, Abir
+- Validation Board finding(s): F07, F34 (now fully addressed with C10), F06 (variable-capacity units)
+- Script / functions: `6_HybHP_Modeling_09282026.py`, `add_variable_capacity_hp_heating()`,
+  `add_variable_capacity_hp_cooling()`
+- Before:
+  - Below minimum capacity (cycling), COP = COP_at_min x the old ccASHP cubic rescaled to 1.0 at CapMin
+    (`_normalized_ccashp_cycling_cop_derate`); falls to ~0.013 at very low load. (Per the 9/28/2026 header note
+    this replaced an earlier linear Cd = 0.25 form.) COP < 1 hours (heat / cool): COP King 612 / 565,
+    Mild Master 501 / 965. In Chicago 86-100% of heating and 100% of cooling hours are below CapMin.
+  - No defrost capacity loss; defrost kWh from the frost-risk counter (`_add_variable_hp_defrost`) with
+    "RTF" = load / CapMax.
+- After:
+  - Cycling PLF, heating and cooling: `x = load / CapMin`, `PLF = max(1 - 0.40 * (1 - x), 0.7)`
+    (same as ccASHP, C11). `RTF = x / PLF` when cycling, 1 when modulating or at max.
+  - Heating frost multipliers at OAT <= 40 F, identical to C09/C10; CapMax and CapMin x CapMult (Mode, backup,
+    operating region use the adjusted values); COP x CapMult / PwrMult.
+  - Defrost kWh `= 0.1528 * (size / 3.413 / 1.01667) * 0.058333 * (operating capacity / CapMax) * RTF`,
+    operating capacity = CapMin when cycling, delivered heat otherwise.
+  - Unchanged: spec capacity curves and min/max COP tables, COP interpolation between min and max capacity.
+- New columns: `{name}_Frost_dW`, `_Defrost_CapMult`, `_Defrost_PwrMult`, `_Heating_AdjCapMax_MBH`,
+  `_Heating_AdjCapMin_MBH`. `_Heating_RTF` and `_Cooling_RTF` now = x / PLF when cycling (were load / CapMax).
+- **Removed:** functions `_normalized_ccashp_cycling_cop_derate()` and `_add_variable_hp_defrost()` (no longer
+  used); unused constant `VARIABLE_HP_CYCLING_DEGRADATION_COEFF = 0.25`; duplicate columns
+  `{name}_Heating_Cycling_COP_Derate` and `{name}_Cooling_Cycling_COP_Derate` (same as `_PLF`); frost-risk
+  columns `{name}_Defrost_RuntimeFactor`, `_Defrost_Possible`, `_FrostRiskRate_per_hr`, `_FrostRiskLevel_Start`,
+  `_FrostRiskLevel_BeforeDefrost`, `_FrostRiskLevel_End`, `_Defrost_Happens`. No other script read these.
+- Checked: heating + backup + defrost breakdown equals `{name}_Elec_Total_kWh`; no COP < 1 hours; no NaN.
+- Flags (no change): Mild Master min-capacity curve reaches 70% of max at 17 F and 90% at 5 F (little
+  modulation in cold weather; check against manufacturer data); COP held flat below 77 F in cooling (2,443 of
+  3,579 Chicago cooling hours); COP interpolated linearly by load between min and max (EnergyPlus interpolates
+  power).
+- Impact (Chicago 1980 1800 sq ft, vs C11):
+  - COP King (72 MBH): heating 5,404 -> 4,516, defrost 47 -> 178, backup 10 -> 21, cooling 1,783 -> 1,078,
+    total 7,244 -> 5,794 kWh; $942 -> $753/yr; 15-yr vs AFUE-95 $8,565 -> $5,737.
+  - Mild Master (84 MBH): heating 6,504 -> 5,375, defrost 32 -> 226, backup 16 -> 28, cooling 2,708 -> 1,357,
+    total 9,260 -> 6,986 kWh; $1,204 -> $908/yr; 15-yr vs AFUE-95 $11,603 -> $7,169.
+  - HYB4 / HYB5 switchover: -$198 to -$298/yr (mostly cooling). Smart Control-Emission uses the HP more
+    (HYB4 gas 6,914 -> 2,177 kBtu; HYB5 17,269 -> 12,140 kBtu).
+  - See `validation/C12/comparison.md` (run with `--before C11`).
+- Commit: C12
+
 ## C11: ccASHP part-load (cycling) curve = Cd 0.40 with 0.7 floor, heating and cooling (F06)
 - Date / approved by: 12/13/2026, Abir
 - Validation Board finding(s): F06
