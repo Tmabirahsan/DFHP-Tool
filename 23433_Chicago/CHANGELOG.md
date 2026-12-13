@@ -37,6 +37,16 @@ leave results identical (dead code, unused constants and columns). `Nxx` = revie
 
 ---
 
+## D3: Remove the stale Script 6 check script
+- Date / approved by: 12/13/2026, Abir
+- **Removed:** `check_6_heat_pump_power.py` and its output folder `my_checks/` (6 files: hourly/summary
+  CSVs and defrost plots).
+- Why: a standalone verification script, not called by any part of the pipeline. It re-implemented the
+  pre-C01 model (36/60 MBH sizes, old cooling and defrost formulas), so it no longer matched Script 6.
+  The `validation/run_case.py` before/after runs now do the checking.
+- Impact: none on model results (the script was never run by the pipeline).
+- Commit: D3
+
 ## C09: Single-stage HP defrost = EnergyPlus timed reverse-cycle model (F31, F32)
 - Date / approved by: 12/13/2026, Abir
 - Validation Board finding(s): F31, F32 (addressed); F33 (PLF coefficients matched)
@@ -64,8 +74,7 @@ leave results identical (dead code, unused constants and columns). `Nxx` = revie
 - Not changed: capacity and COP curves, PLF curve shape, hybrid either/or logic, strip staging.
 - Why: frost builds only while the compressor runs and depends on outdoor humidity; the old method
   charged a fixed kWh every cold hour and double-penalized frost through a low PLR.
-- Note: `check_6_heat_pump_power.py` still re-implements the pre-C01 model (36/60 MBH sizes, old curves),
-  so it no longer matches Script 6. Not updated in this change.
+- Note: `check_6_heat_pump_power.py` still re-implemented the pre-C01 model; removed in D3.
 - Impact (Chicago 1980 1800 sq ft, vs C08):
   - 9 HSPF ASHP: defrost 1,070 -> 242 kWh, backup 166 -> 19 kWh, total 10,123 -> 9,207 kWh,
     $1,316 -> $1,197/yr, 15-yr cost vs AFUE-95 $10,059 -> $8,273, peak 14 -> 11 kW.
