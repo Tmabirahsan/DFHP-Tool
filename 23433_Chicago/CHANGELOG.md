@@ -37,6 +37,43 @@ leave results identical (dead code, unused constants and columns). `Nxx` = revie
 
 ---
 
+## C15: ccASHP variable-speed model as in ResStock (heating, cooling and sizing) (F38)
+- Date / approved by: 2026-12-13 / Abir
+- Validation Board finding(s): F38 (was flag only), follows C10 and C11
+- Why: in the Chicago demo the ccASHP did worse than the cooling-sized single-stage HP, mainly in cooling
+  (seasonal cooling COP 3.3-3.7 vs 3.8-4.1), because its COP did not rise at reduced speed.
+- Source: ResStock option "ASHP, SEER2 18, 8.5 HSPF2, Typical Cold Climate" (variable-speed central HP, no catalog
+  data). OpenStudio-HPXML (defaults.rb, RESNET HERS Addendum 82) builds min/max-speed capacity and COP from the ratings,
+  with 17 F capacity = 69% of 47 F (NEEP). We use HSPF2 8.9 (= our 10.5 HSPF x 0.85) and SEER2 18 (EER2 12.0).
+- Script 6 `add_ccashp_heating`: performance points (fraction of nominal 47 F capacity / COP):
+
+  | OAT (F) | -15 | 5 | 17 | 47 |
+  | --- | --- | --- | --- | --- |
+  | Max capacity | 0.4876 | 0.7314 | 0.8446 | 1.1013 |
+  | Min capacity | 0.1586 | 0.2348 | 0.2880 | 0.2996 |
+  | COP max speed | 1.4595 | 1.9204 | 2.2353 | 3.1438 |
+  | COP min speed | 1.6853 | 2.2175 | 2.8011 | 4.3066 |
+
+  Straight lines between points, extended past -15 F and 47 F (no compressor lockout). C10 defrost multipliers are
+  applied to both speeds. Load <= min capacity: cycles at min speed (C11 PLF, Cd 0.40), power = P_min x RTF. Between
+  min and max: power = P_min + s (P_max - P_min), s = (load - Q_min) / (Q_max - Q_min) (EnergyPlus variable-speed
+  coil). Load > max: max speed + strip (HP-only); hybrids use the furnace (Mode 2, unchanged). `ccASHP_COP` is now
+  the effective COP (HP heat / compressor kWh). Defrost energy unchanged (C10) with VRF = running output / max.
+  New columns: `ccASHP_RealMinHeatCap`, `ccASHP_AdjustedMinHeatCap`, `ccASHP_Elec_Heating_kWh`.
+- Script 6 `add_ccashp_cooling_calculations`: points at 82 / 95 F: max capacity 1.1390 / 1.0707, min 0.2953 / 0.2799,
+  COP max 4.3386 / 3.2719, COP min 6.8873 / 5.2375; straight line extended outside 82-95 F. Same speed and cycling
+  logic as heating. `ccASHP_Cooling_COP` = effective COP. New column `ccASHP_Cooling_MinCap_MBH`.
+- Script 5: `ccashp_heating_capacity_factor` / `ccashp_cooling_capacity_factor` now return the max-speed capacity at
+  the design OAT (size = nominal 47 F capacity). Chicago ccASHP sizes (1800/2400/3000 sqft): 1980 54/66/78 -> 48/60/72, 2006 48/60/72 -> 42/48/60 MBH
+  (site_configurations_ph2.csv, sizing log and plot updated).
+- Removed: linear heating capacity line (0.34*T + 28)/48, heating base COP cubic, cooling capacity quadratic and
+  linear cooling COP line (-0.0404*T + 7.3654), fixed 20% minimum speed.
+- Result, Chicago 1980 1800 sqft (`validation/C15/comparison.md`, before = C14): ccASHP size 54 -> 48 MBH.
+  - 10.5 HSPF ccASHP: total 7,549 -> 6,641 kWh, cooling 1,501 -> 946 kWh, cost $981 -> $863/yr,
+    CO2 9,161 -> 8,020 lb, 15-yr vs AFUE-95 +$6,461 -> +$4,343.
+  - HYB3 Switchover-35 F: 3,512 -> 2,899 kWh, $716 -> $636/yr (HYB1 Switchover-35 F: $714/yr).
+  - All other strategies unchanged.
+
 ## D5: Script 8 matplotlib compatibility; Chicago demo run (all 6 homes); F20 crosswalk
 - Date / approved by: 2026-12-13 / Abir
 - Validation Board finding(s): F20 (addressed with the crosswalk workbook)

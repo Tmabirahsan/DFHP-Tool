@@ -1012,19 +1012,41 @@ def add_heating_sized_hp_heating(df: pd.DataFrame, hp_size_mbh: float) -> pd.Dat
 
 def add_ccashp_heating(df: pd.DataFrame, hp_size_mbh: float) -> pd.DataFrame:
     """Add heating-mode performance for the cold-climate ASHP.
-
     C10 (12/13/2026): defrost capacity loss and defrost energy use the same EnergyPlus
     timed reverse-cycle model as the single-stage HPs (C09). Replaces the frost-risk counter.
+    C15 (12/13/2026, F38): variable-speed model as in ResStock / OpenStudio-HPXML. Maximum- and
+    minimum-speed capacity and COP at 47/17/5/-15 F from RESNET HERS Addendum 82 for the ResStock
+    "Typical Cold Climate" central heat pump (variable speed, 17 F capacity = 69% of 47 F, NEEP),
+    at HSPF2 8.9 (= 10.5 HSPF x 0.85). hp_size_mbh = nominal capacity at 47 F.
+    Between minimum and maximum speed, power is interpolated linearly between the two speeds
+    (EnergyPlus variable-speed coil), so efficiency rises at low speed. Below minimum speed the unit
+    cycles (C11 PLF, Cd 0.40). Replaces the linear capacity line and the single COP curve.
     """
     active = df["SH_MBH"] > 0
+    oat = df["OAT_F"].to_numpy(dtype=float)
+    # C15 performance points (fraction of nominal 47 F capacity; COP in W/W)
+    perf_oat_f = np.array([-15.0, 5.0, 17.0, 47.0])
+    cap_frac_max = np.array([0.4876, 0.7314, 0.8446, 1.1013])
+    cap_frac_min = np.array([0.1586, 0.2348, 0.2880, 0.2996])
+    cop_max_pts = np.array([1.4595, 1.9204, 2.2353, 3.1438])
+    cop_min_pts = np.array([1.6853, 2.2175, 2.8011, 4.3066])
 
-    # Step A. Full-speed capacity, no frost (curve unchanged)
-    df["ccASHP_RealHeatCap"] = np.where(
-        active,
-        (0.34 * df["OAT_F"] + 28) * hp_size_mbh / 48,
-        0.0,
-    )
+    def interp_oat(values: np.ndarray) -> np.ndarray:
+        # Straight lines between the points, extended past -15 F and 47 F with the end slopes
+        out = np.interp(oat, perf_oat_f, values)
+        below = oat < perf_oat_f[0]
+        above = oat > perf_oat_f[-1]
+        out[below] = values[0] + (values[1] - values[0]) / (perf_oat_f[1] - perf_oat_f[0]) * (oat[below] - perf_oat_f[0])
+        out[above] = values[-1] + (values[-1] - values[-2]) / (perf_oat_f[-1] - perf_oat_f[-2]) * (oat[above] - perf_oat_f[-1])
+        return out
 
+    q_max_frac = np.maximum(interp_oat(cap_frac_max), 0.0)
+    q_min_frac = np.clip(interp_oat(cap_frac_min), 0.0, q_max_frac)
+    cop_max = np.maximum(interp_oat(cop_max_pts), 0.5)
+    cop_min = np.maximum(interp_oat(cop_min_pts), 0.5)
+    # Step A. Maximum- and minimum-speed capacity, no frost
+    df["ccASHP_RealHeatCap"] = np.where(active, q_max_frac * hp_size_mbh, 0.0)
+    df["ccASHP_RealMinHeatCap"] = np.where(active, q_min_frac * hp_size_mbh, 0.0)
     # Step B. Frost on the outdoor coil (EnergyPlus, same as C09), only at OAT <= 40 F
     t_out_c = (df["OAT_F"] - 32.0) / 1.8
     t_coil_c = 0.82 * t_out_c - 8.589
@@ -1045,74 +1067,79 @@ def add_ccashp_heating(df: pd.DataFrame, hp_size_mbh: float) -> pd.DataFrame:
     df["ccASHP_Frost_dW"] = np.where(frosting, np.maximum(1e-6, w_out - w_coil), 0.0)
     df["ccASHP_Defrost_CapMult"] = np.where(frosting, 0.909 - 107.33 * df["ccASHP_Frost_dW"], 1.0)
     df["ccASHP_Defrost_PwrMult"] = np.where(frosting, 0.90 - 36.45 * df["ccASHP_Frost_dW"], 1.0)
-
-    # Step C. Capacity after the defrost loss
+    # Step C. Capacity after the defrost loss (both speeds), and power at each speed, kW
     df["ccASHP_AdjustedHeatCap"] = df["ccASHP_RealHeatCap"] * df["ccASHP_Defrost_CapMult"]
-
-    # Step D. Mode 1: HP covers the load alone; Mode 2: HP at full speed + electric strip; Mode 0: no load
+    df["ccASHP_AdjustedMinHeatCap"] = df["ccASHP_RealMinHeatCap"] * df["ccASHP_Defrost_CapMult"]
+    p_max_kw = np.where(active, q_max_frac * hp_size_mbh / KWH_TO_KBTU / cop_max, 0.0) * df["ccASHP_Defrost_PwrMult"]
+    p_min_kw = np.where(active, q_min_frac * hp_size_mbh / KWH_TO_KBTU / cop_min, 0.0) * df["ccASHP_Defrost_PwrMult"]
+    # Step D. Mode 1: HP covers the load alone; Mode 2: HP at maximum speed + electric strip; Mode 0: no load
     df["ccASHP_Mode"] = np.where(
         active,
         np.where(df["ccASHP_AdjustedHeatCap"] < df["SH_MBH"], 2, 1),
         0,
     )
-
-    # Step E. Compressor speed (VRF, minimum 0.2) and load fraction of full speed (PLR)
+    mode1 = df["ccASHP_Mode"] == 1
+    cycling = mode1 & (df["SH_MBH"] <= df["ccASHP_AdjustedMinHeatCap"])
+    modulating = mode1 & ~cycling
+    # Step E. Load fraction of maximum capacity (PLR) and running output as a fraction of maximum (VRF)
     df["ccASHP_PLR"] = np.where(
-        df["ccASHP_Mode"] == 1,
+        mode1,
         df["SH_MBH"] / df["ccASHP_AdjustedHeatCap"],
         np.where(df["ccASHP_Mode"] == 2, 1.0, 0.0),
     )
-    df["ccASHP_VRF"] = np.where(df["ccASHP_Mode"] > 0, np.maximum(df["ccASHP_PLR"], 0.2), 0.0)
-    cycling = (df["ccASHP_Mode"] == 1) & (df["ccASHP_PLR"] < 0.2)
-
-    # Step F. Cycling below minimum speed. Load fraction of minimum-speed output x = PLR / 0.2,
-    #         PLF and RTF as for the single-stage HPs. Above minimum speed: PLF = RTF = 1.
-    # C11 (12/13/2026, F06): PLF = max(1 - Cd * (1 - x), 0.7), Cd = 0.40 for variable-speed units
-    #         (RESNET HERS Addendum 82, as in OpenStudio-HPXML / ResStock; 0.7 floor as in EnergyPlus).
-    #         Was the low-load cubic 43.92*PLR^3 - 36.78*PLR^2 + 9.82*PLR + 0.011 (COP < 1 in 420 Chicago hours).
-    df["ccASHP_PLF"] = np.where(
-        cycling,
-        np.maximum(1.0 - 0.40 * (1.0 - df["ccASHP_PLR"] / 0.2), 0.7),
-        np.where(df["ccASHP_Mode"] > 0, 1.0, 0.0),
-    )
-    df["ccASHP_RTF"] = np.where(
-        cycling,
-        np.minimum((df["ccASHP_PLR"] / 0.2) / df["ccASHP_PLF"], 1.0),
-        np.where(df["ccASHP_Mode"] > 0, 1.0, 0.0),
-    )
-
-    # Step G. Effective COP = base COP * PLF * CapMult / PwrMult (EnergyPlus, same as C09)
-    base_cop = (
-        -0.00000736 * df["OAT_F"] ** 3
-        + 0.000827 * df["OAT_F"] ** 2
-        + 0.0237 * df["OAT_F"]
-        + 1.73
-    )
-    df["ccASHP_COP"] = np.where(
+    df["ccASHP_VRF"] = np.where(
         df["ccASHP_Mode"] > 0,
-        base_cop * df["ccASHP_PLF"] * df["ccASHP_Defrost_CapMult"] / df["ccASHP_Defrost_PwrMult"],
+        np.maximum(df["SH_MBH"], df["ccASHP_AdjustedMinHeatCap"]) / df["ccASHP_AdjustedHeatCap"],
         0.0,
     )
-
+    df["ccASHP_VRF"] = np.where(df["ccASHP_Mode"] == 2, 1.0, df["ccASHP_VRF"])
+    # Step F. Cycling below minimum speed (C11): x = load / minimum-speed capacity,
+    #         PLF = max(1 - 0.40 * (1 - x), 0.7), RTF = x / PLF. Otherwise PLF = RTF = 1.
+    x_min = np.where(cycling, df["SH_MBH"] / df["ccASHP_AdjustedMinHeatCap"].where(cycling, 1.0), 1.0)
+    df["ccASHP_PLF"] = np.where(cycling, np.maximum(1.0 - 0.40 * (1.0 - x_min), 0.7), np.where(df["ccASHP_Mode"] > 0, 1.0, 0.0))
+    df["ccASHP_RTF"] = np.where(cycling, np.minimum(x_min / df["ccASHP_PLF"].where(cycling, 1.0), 1.0), np.where(df["ccASHP_Mode"] > 0, 1.0, 0.0))
+    # Step G. Compressor power, kWh for the one-hour timestep
+    #         cycling: P_min * RTF; between speeds: P_min + s * (P_max - P_min),
+    #         s = (load - Q_min) / (Q_max - Q_min); Mode 2: P_max
+    speed_span = (df["ccASHP_AdjustedHeatCap"] - df["ccASHP_AdjustedMinHeatCap"]).where(modulating, 1.0)
+    speed_ratio = np.where(
+        modulating,
+        np.clip((df["SH_MBH"] - df["ccASHP_AdjustedMinHeatCap"]) / speed_span, 0.0, 1.0),
+        0.0,
+    )
+    df["ccASHP_Elec_Heating_kWh"] = np.where(
+        cycling,
+        p_min_kw * df["ccASHP_RTF"],
+        np.where(
+            modulating,
+            p_min_kw + speed_ratio * (p_max_kw - p_min_kw),
+            np.where(df["ccASHP_Mode"] == 2, p_max_kw, 0.0),
+        ),
+    )
     # Step H. Electric strip covers the shortfall in Mode 2
     df["ccASHP_BackupHeat_MBH"] = np.where(
         df["ccASHP_Mode"] == 2,
         df["SH_MBH"] - df["ccASHP_AdjustedHeatCap"],
         0.0,
     )
-
-    # Step I. Defrost energy, only while the compressor runs, scaled by compressor speed:
+    # Step I. Effective COP = HP heat delivered / compressor electricity (includes defrost and cycling)
+    hp_heat_kwh = (df["SH_MBH"] - df["ccASHP_BackupHeat_MBH"]) / KWH_TO_KBTU
+    df["ccASHP_COP"] = np.where(
+        (df["ccASHP_Mode"] > 0) & (df["ccASHP_Elec_Heating_kWh"] > 0),
+        hp_heat_kwh / df["ccASHP_Elec_Heating_kWh"].where(df["ccASHP_Elec_Heating_kWh"] > 0, 1.0),
+        0.0,
+    )
+    # Step J. Defrost energy, only while the compressor runs (C10):
     #         defrost EIR 0.1528 * rated kW / 1.01667 * defrost time fraction 0.058333 * VRF * RTF
     df["ccASHP_Elec_Defrost_kWh"] = np.where(
         frosting & (df["ccASHP_Mode"] > 0),
         0.1528 * (hp_size_mbh / KWH_TO_KBTU / 1.01667) * 0.058333 * df["ccASHP_VRF"] * df["ccASHP_RTF"],
         0.0,
     )
-
-    # Step J. Total ccASHP electricity (formula unchanged)
+    # Step K. Total ccASHP electricity = compressor + defrost + strip
     df["ccASHP_Elec_Total_kWh"] = np.where(
         active,
-        ((df["SH_MBH"] - df["ccASHP_BackupHeat_MBH"]) / KWH_TO_KBTU) / df["ccASHP_COP"]
+        df["ccASHP_Elec_Heating_kWh"]
         + df["ccASHP_Elec_Defrost_kWh"]
         + df["ccASHP_BackupHeat_MBH"] / KWH_TO_KBTU,
         0.0,
@@ -1412,72 +1439,84 @@ def add_hp_hs_cooling_calculations(df: pd.DataFrame, sizing: Mapping[str, float]
 
 def add_ccashp_cooling_calculations(df: pd.DataFrame, sizing: Mapping[str, float]) -> pd.DataFrame:
     """Add cooling energy calculation for the cold-climate ASHP.
-
     This is used for HYB3 cooling strategies and the 10.5 HSPF
     ccASHP strategy. The HP cooling size is read from sizing["ccASHP_sz"].
     In the current workflow, df["SC_MBH"] is the hourly total cooling load
     from the input file.
+    C15 (12/13/2026, F38): variable-speed model as in ResStock / OpenStudio-HPXML. Maximum- and
+    minimum-speed capacity and COP at 95/82 F from RESNET HERS Addendum 82 for SEER2 18
+    (EER2 12.0, ResStock "Typical Cold Climate"). Capacity as a fraction of the nominal size.
+    Same speed logic as ccASHP heating: power interpolated between minimum and maximum speed,
+    cycling below minimum speed (C11 PLF, Cd 0.40). Straight lines through 82 and 95 F,
+    extended outside that range. Replaces the capacity curve and the linear COP line.
     """
     capacity_hp = float(sizing["ccASHP_sz"])
     cooling_needed = df["SC_MBH"] > 0
+    oat = df["OAT_F"].to_numpy(dtype=float)
+    # C15 performance points (fraction of nominal capacity; COP in W/W)
+    perf_oat_f = np.array([82.0, 95.0])
+    cap_frac_max = np.array([1.1390, 1.0707])
+    cap_frac_min = np.array([0.2953, 0.2799])
+    cop_max_pts = np.array([4.3386, 3.2719])
+    cop_min_pts = np.array([6.8873, 5.2375])
 
-    # Step A: temperature-derated total cooling capacity, MBH
-    cc_total_cap_curve = (
-        -0.0000246 * df["OAT_F"] ** 2
-        + 0.000846 * df["OAT_F"]
-        + 1.0
-    )
-    df["ccASHP_Cooling_TotalCap_MBH"] = np.where(
-        cooling_needed,
-        cc_total_cap_curve * capacity_hp,
-        0.0,
-    )
+    def line_oat(values: np.ndarray) -> np.ndarray:
+        return values[0] + (values[1] - values[0]) / (perf_oat_f[1] - perf_oat_f[0]) * (oat - perf_oat_f[0])
 
-    # Step B: speed (VRF, minimum 0.2) and load fraction of full speed (PL)
+    q_max = np.maximum(line_oat(cap_frac_max), 0.0) * capacity_hp
+    q_min = np.clip(line_oat(cap_frac_min) * capacity_hp, 0.0, q_max)
+    p_max_kw = q_max / KWH_TO_KBTU / np.maximum(line_oat(cop_max_pts), 0.5)
+    p_min_kw = q_min / KWH_TO_KBTU / np.maximum(line_oat(cop_min_pts), 0.5)
+    # Step A: maximum-speed total cooling capacity, MBH
+    df["ccASHP_Cooling_TotalCap_MBH"] = np.where(cooling_needed, q_max, 0.0)
+    df["ccASHP_Cooling_MinCap_MBH"] = np.where(cooling_needed, q_min, 0.0)
+    # Step B: load fraction of maximum capacity (PL) and running output as a fraction of maximum (VRF)
     df["ccASHP_Cooling_PL"] = np.where(
         cooling_needed & (df["ccASHP_Cooling_TotalCap_MBH"] > 0),
-        np.minimum(df["SC_MBH"] / df["ccASHP_Cooling_TotalCap_MBH"], 1.0),
+        np.minimum(df["SC_MBH"] / df["ccASHP_Cooling_TotalCap_MBH"].where(df["ccASHP_Cooling_TotalCap_MBH"] > 0, 1.0), 1.0),
         0.0,
     )
-    df["ccASHP_Cooling_VRF"] = np.where(cooling_needed, np.maximum(df["ccASHP_Cooling_PL"], 0.2), 0.0)
-    cycling = cooling_needed & (df["ccASHP_Cooling_PL"] < 0.2)
-
-    # Step C: cycling below minimum speed, same PLF as ccASHP heating (C11, F06):
-    #         x = PL / 0.2, PLF = max(1 - 0.40 * (1 - x), 0.7); above minimum speed PLF = 1
-    df["ccASHP_Cooling_PLF"] = np.where(
-        cycling,
-        np.maximum(1.0 - 0.40 * (1.0 - df["ccASHP_Cooling_PL"] / 0.2), 0.7),
-        np.where(cooling_needed, 1.0, 0.0),
-    )
-
-    # Step D: ccASHP COP (base curve unchanged)
-    cc_cooling_cop_base = -0.0404 * df["OAT_F"] + 7.3654
-
-    df["ccASHP_Cooling_COP"] = np.where(
-        cooling_needed,
-        cc_cooling_cop_base * df["ccASHP_Cooling_PLF"],
+    df["ccASHP_Cooling_VRF"] = np.where(
+        cooling_needed & (df["ccASHP_Cooling_TotalCap_MBH"] > 0),
+        np.maximum(df["ccASHP_Cooling_PL"], q_min / np.where(q_max > 0, q_max, 1.0)),
         0.0,
     )
-
-    # Step E: ccASHP total cooling provided, MBH for one-hour timestep
+    # Step C: total cooling provided, MBH (capped at maximum capacity)
     df["ccASHP_Cooling_TotalCoolingProvided_MBH"] = np.where(
         cooling_needed,
-        np.where(
-            df["SC_MBH"] < df["ccASHP_Cooling_TotalCap_MBH"],
-            df["SC_MBH"],
-            df["ccASHP_Cooling_TotalCap_MBH"],
-        ),
+        np.minimum(df["SC_MBH"], df["ccASHP_Cooling_TotalCap_MBH"]),
         0.0,
     )
-
-    # Step F: ccASHP cooling electricity, kWh for one-hour timestep
+    load = df["ccASHP_Cooling_TotalCoolingProvided_MBH"]
+    cycling = cooling_needed & (load <= q_min)
+    modulating = cooling_needed & ~cycling
+    # Step D: cycling below minimum speed, same PLF as ccASHP heating (C11, F06):
+    #         x = load / minimum-speed capacity, PLF = max(1 - 0.40 * (1 - x), 0.7); otherwise PLF = 1
+    x_min = np.where(cycling, load / np.where(q_min > 0, q_min, 1.0), 1.0)
+    df["ccASHP_Cooling_PLF"] = np.where(
+        cycling,
+        np.maximum(1.0 - 0.40 * (1.0 - x_min), 0.7),
+        np.where(cooling_needed, 1.0, 0.0),
+    )
+    rtf = np.where(cycling, np.minimum(x_min / df["ccASHP_Cooling_PLF"].where(cycling, 1.0), 1.0), 1.0)
+    # Step E: ccASHP cooling electricity, kWh for one-hour timestep
+    #         cycling: P_min * RTF; between speeds: P_min + s * (P_max - P_min), s = (load - Q_min) / (Q_max - Q_min)
+    speed_ratio = np.where(
+        modulating,
+        np.clip((load - q_min) / np.where(q_max > q_min, q_max - q_min, 1.0), 0.0, 1.0),
+        0.0,
+    )
     df["ccASHP_Cooling_Elec_kWh"] = np.where(
-        cooling_needed & (df["ccASHP_Cooling_COP"] > 0),
-        (df["ccASHP_Cooling_TotalCoolingProvided_MBH"] / KWH_TO_KBTU)
-        / df["ccASHP_Cooling_COP"],
+        cycling,
+        p_min_kw * rtf,
+        np.where(modulating, p_min_kw + speed_ratio * (p_max_kw - p_min_kw), 0.0),
+    )
+    # Step F: effective COP = cooling provided / electricity
+    df["ccASHP_Cooling_COP"] = np.where(
+        cooling_needed & (df["ccASHP_Cooling_Elec_kWh"] > 0),
+        (load / KWH_TO_KBTU) / df["ccASHP_Cooling_Elec_kWh"].where(df["ccASHP_Cooling_Elec_kWh"] > 0, 1.0),
         0.0,
     )
-
     return df
 
 

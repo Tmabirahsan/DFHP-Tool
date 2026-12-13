@@ -10,11 +10,12 @@
 #     Q_hs_hp_design = (0.00327*T_heat^2 + 0.596*T_heat + 24.3) * HS_HP_size_MBH / 60
 #     choose the smallest 6-MBH increment with Q_hs_hp_design / Q_heat_design >= 1.15,
 #     capped at 60 MBH.
-# ccASHP:
-#     Q_ccashp_cool_design = (-0.0000246*T_cool^2 + 0.000846*T_cool + 1) * ccASHP_size_MBH
-#     Q_ccashp_heat_design = (0.34*T_heat + 28) * ccASHP_size_MBH / 48
+# ccASHP (C15, 12/13/2026: maximum-speed capacity of the variable-speed model in Script 6):
+#     Q_ccashp_cool_design = f_cool_max(T_cool) * ccASHP_size_MBH, line through 82 F 1.1390 / 95 F 1.0707
+#     Q_ccashp_heat_design = f_heat_max(T_heat) * ccASHP_size_MBH, lines through
+#         -15 F 0.4876 / 5 F 0.7314 / 17 F 0.8446 / 47 F 1.1013 (size = nominal capacity at 47 F)
 #     solve required size from heating load:
-#     ccASHP_size_MBH = Q_heat_design * 1.0 * 48 / (0.34*T_heat + 28)
+#     ccASHP_size_MBH = Q_heat_design * 1.0 / f_heat_max(T_heat)
 #     final size = smallest 6-MBH increment greater than or equal to the required size,
 #     capped at 60 MBH. The script logs whether the 60-MBH cap prevents the selected
 #     size from meeting the heating design load.
@@ -836,17 +837,26 @@ def cs_hp_cooling_capacity_factor(cooling_design_oat_f: float) -> float:
 
 
 def ccashp_cooling_capacity_factor(cooling_design_oat_f: float) -> float:
-    """ccASHP total-cooling capacity factor at cooling design OAT."""
-    return (
-        -0.0000246 * cooling_design_oat_f**2
-        + 0.000846 * cooling_design_oat_f
-        + 1.0
-    )
+    """ccASHP maximum-speed total-cooling capacity factor at cooling design OAT.
+    C15 (12/13/2026): straight line through the Script 6 maximum-speed points
+    (82 F: 1.1390, 95 F: 1.0707 x nominal size; RESNET Addendum 82, SEER2 18).
+    """
+    return 1.1390 + (1.0707 - 1.1390) / (95.0 - 82.0) * (cooling_design_oat_f - 82.0)
 
 
 def ccashp_heating_capacity_factor(heating_design_oat_f: float) -> float:
-    """ccASHP heating capacity factor at heating design OAT per nominal cooling MBH."""
-    return (0.34 * heating_design_oat_f + 28.0) / 48.0
+    """ccASHP maximum-speed heating capacity factor at heating design OAT per nominal (47 F) MBH.
+    C15 (12/13/2026): straight lines through the Script 6 maximum-speed points
+    (-15 F: 0.4876, 5 F: 0.7314, 17 F: 0.8446, 47 F: 1.1013; RESNET Addendum 82, ResStock
+    "Typical Cold Climate"), extended past -15 F and 47 F with the end slopes. Was (0.34*T + 28)/48.
+    """
+    oat_points = [-15.0, 5.0, 17.0, 47.0]
+    cap_points = [0.4876, 0.7314, 0.8446, 1.1013]
+    if heating_design_oat_f < oat_points[0]:
+        return cap_points[0] + (cap_points[1] - cap_points[0]) / (oat_points[1] - oat_points[0]) * (heating_design_oat_f - oat_points[0])
+    if heating_design_oat_f > oat_points[-1]:
+        return cap_points[-1] + (cap_points[-1] - cap_points[-2]) / (oat_points[-1] - oat_points[-2]) * (heating_design_oat_f - oat_points[-1])
+    return float(np.interp(heating_design_oat_f, oat_points, cap_points))
 
 
 def hs_hp_heating_capacity_factor(heating_design_oat_f: float) -> float:
