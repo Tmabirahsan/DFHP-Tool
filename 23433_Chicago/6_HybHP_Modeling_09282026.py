@@ -1063,10 +1063,12 @@ def add_ccashp_heating(df: pd.DataFrame, hp_size_mbh: float) -> pd.DataFrame:
 
     # Step F. Cycling below minimum speed. Load fraction of minimum-speed output x = PLR / 0.2,
     #         PLF and RTF as for the single-stage HPs. Above minimum speed: PLF = RTF = 1.
-    #         (C11 sets the PLF curve; C10 keeps the existing low-load cubic.)
+    # C11 (12/13/2026, F06): PLF = max(1 - Cd * (1 - x), 0.7), Cd = 0.40 for variable-speed units
+    #         (RESNET HERS Addendum 82, as in OpenStudio-HPXML / ResStock; 0.7 floor as in EnergyPlus).
+    #         Was the low-load cubic 43.92*PLR^3 - 36.78*PLR^2 + 9.82*PLR + 0.011 (COP < 1 in 420 Chicago hours).
     df["ccASHP_PLF"] = np.where(
         cycling,
-        43.92 * df["ccASHP_PLR"] ** 3 - 36.78 * df["ccASHP_PLR"] ** 2 + 9.82 * df["ccASHP_PLR"] + 0.011,
+        np.maximum(1.0 - 0.40 * (1.0 - df["ccASHP_PLR"] / 0.2), 0.7),
         np.where(df["ccASHP_Mode"] > 0, 1.0, 0.0),
     )
     df["ccASHP_RTF"] = np.where(
@@ -1427,69 +1429,33 @@ def add_ccashp_cooling_calculations(df: pd.DataFrame, sizing: Mapping[str, float
         0.0,
     )
 
-    # Step B: sensible cooling capacity, MBH
-    df["ccASHP_Cooling_SensibleCap_MBH"] = np.where(
-        cooling_needed,
-        df["ccASHP_Cooling_TotalCap_MBH"] * 0.754,
+    # Step B: speed (VRF, minimum 0.2) and load fraction of full speed (PL)
+    df["ccASHP_Cooling_PL"] = np.where(
+        cooling_needed & (df["ccASHP_Cooling_TotalCap_MBH"] > 0),
+        np.minimum(df["SC_MBH"] / df["ccASHP_Cooling_TotalCap_MBH"], 1.0),
         0.0,
     )
+    df["ccASHP_Cooling_VRF"] = np.where(cooling_needed, np.maximum(df["ccASHP_Cooling_PL"], 0.2), 0.0)
+    cycling = cooling_needed & (df["ccASHP_Cooling_PL"] < 0.2)
 
-    total_load = df["SC_MBH"].to_numpy(dtype=float)
-    total_cap = df["ccASHP_Cooling_TotalCap_MBH"].to_numpy(dtype=float)
-    active = total_load > 0
-
-    ratio = np.zeros(len(df), dtype=float)
-    valid_ratio = active & (total_cap > 0)
-    ratio[valid_ratio] = total_load[valid_ratio] / total_cap[valid_ratio]
-
-    # Step C: ccASHP VRF
-    vrf = np.zeros(len(df), dtype=float)
-    part_load_region = active & (total_load < total_cap) & (total_cap > 0)
-    full_load_region = active & (total_load >= total_cap)
-
-    vrf[part_load_region] = np.maximum(ratio[part_load_region], 0.2)
-    vrf[full_load_region] = 1.0
-
-    df["ccASHP_Cooling_VRF"] = vrf
-
-    # Step D: PL
-    pl = np.zeros(len(df), dtype=float)
-    pl[active] = 1.0
-    low_vrf = active & np.isclose(vrf, 0.2) & (total_cap > 0)
-    pl[low_vrf] = total_load[low_vrf] / total_cap[low_vrf]
-
-    df["ccASHP_Cooling_PL"] = pl
-
-    # Step E: derate
-    derate = np.zeros(len(df), dtype=float)
-    low_pl = active & (pl < 0.2)
-    normal_pl = active & ~low_pl & (pl > 0)
-
-    derate[low_pl] = (
-        43.92 * pl[low_pl] ** 3
-        - 36.78 * pl[low_pl] ** 2
-        + 9.82 * pl[low_pl]
-        + 0.011
+    # Step C: cycling below minimum speed, same PLF as ccASHP heating (C11, F06):
+    #         x = PL / 0.2, PLF = max(1 - 0.40 * (1 - x), 0.7); above minimum speed PLF = 1
+    df["ccASHP_Cooling_PLF"] = np.where(
+        cycling,
+        np.maximum(1.0 - 0.40 * (1.0 - df["ccASHP_Cooling_PL"] / 0.2), 0.7),
+        np.where(cooling_needed, 1.0, 0.0),
     )
 
-    derate[normal_pl] = 0.0613 * np.log(pl[normal_pl]) + 0.9728
-
-    df["ccASHP_Cooling_DerateFactor"] = derate
-
-    # Step F: ccASHP COP
+    # Step D: ccASHP COP (base curve unchanged)
     cc_cooling_cop_base = -0.0404 * df["OAT_F"] + 7.3654
 
     df["ccASHP_Cooling_COP"] = np.where(
         cooling_needed,
-        np.where(
-            df["ccASHP_Cooling_VRF"] <= 0.2,
-            cc_cooling_cop_base * df["ccASHP_Cooling_DerateFactor"],
-            cc_cooling_cop_base,
-        ),
+        cc_cooling_cop_base * df["ccASHP_Cooling_PLF"],
         0.0,
     )
 
-    # Step G: ccASHP total cooling provided, MBH for one-hour timestep
+    # Step E: ccASHP total cooling provided, MBH for one-hour timestep
     df["ccASHP_Cooling_TotalCoolingProvided_MBH"] = np.where(
         cooling_needed,
         np.where(
@@ -1500,7 +1466,7 @@ def add_ccashp_cooling_calculations(df: pd.DataFrame, sizing: Mapping[str, float
         0.0,
     )
 
-    # Step H: ccASHP cooling electricity, kWh for one-hour timestep
+    # Step F: ccASHP cooling electricity, kWh for one-hour timestep
     df["ccASHP_Cooling_Elec_kWh"] = np.where(
         cooling_needed & (df["ccASHP_Cooling_COP"] > 0),
         (df["ccASHP_Cooling_TotalCoolingProvided_MBH"] / KWH_TO_KBTU)

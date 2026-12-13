@@ -37,6 +37,41 @@ leave results identical (dead code, unused constants and columns). `Nxx` = revie
 
 ---
 
+## C11: ccASHP part-load (cycling) curve = Cd 0.40 with 0.7 floor, heating and cooling (F06)
+- Date / approved by: 12/13/2026, Abir
+- Validation Board finding(s): F06
+- Script / functions: `6_HybHP_Modeling_09282026.py`, `add_ccashp_heating()` (Step F),
+  `add_ccashp_cooling_calculations()`
+- Before: below minimum speed (load < 20% of capacity) COP was multiplied by the cubic
+  `43.92*PL^3 - 36.78*PL^2 + 9.82*PL + 0.011`, which falls to 0.011 at very low load:
+  COP < 1 in 420 heating and 688 cooling hours (Chicago). The curve's x-axis was load / full capacity while
+  its shape was meant for the 0-0.2 cycling range.
+- After (heating and cooling, one curve per unit):
+  - `x = PL / 0.2` = load / minimum-speed output (0-1).
+  - `PLF = max(1 - 0.40 * (1 - x), 0.7)`; above minimum speed PLF = 1.
+  - Cd 0.40 = RESNET HERS Addendum 82 value for variable-speed compressors, as used in current
+    OpenStudio-HPXML / ResStock (`defaults.rb`, `set_hvac_degradation_coefficient`); OpenStudio-HPXML v1.5
+    also used 0.40 for mini-split heating. 0.7 floor = EnergyPlus PLF curve minimum (`min_y: 0.7`).
+  - Why Cd 0.40 (higher than single-stage 0.08): cycling losses are roughly fixed per start; at minimum speed
+    the steady output is small, so the same loss is a larger fraction. The penalty applies only below minimum
+    speed, so the ccASHP PLF is still higher than the single-stage PLF at every load fraction.
+- Cooling function cleanup (same change):
+  - `ccASHP_Cooling_PL` is now load / capacity for every hour (was 1 above minimum speed); cycling test is
+    `PL < 0.2` (was `np.isclose(VRF, 0.2)`).
+  - New column `ccASHP_Cooling_PLF` (cycling factor; 1 above minimum speed).
+  - **Removed:** `ccASHP_Cooling_SensibleCap_MBH` (never used, as for the AC in D1) and
+    `ccASHP_Cooling_DerateFactor` (held the unused log curve, 0.973, in non-cycling hours). No other script
+    read these columns.
+- Not changed: base COP and capacity curves. Flag (F38): no COP gain at reduced speed; implied ccASHP SEER ~14.
+- Impact (Chicago 1980 1800 sq ft, vs C10):
+  - 10.5 HSPF ccASHP: heating 6,365 -> 5,900 kWh, cooling 2,116 -> 1,556 kWh, total 8,661 -> 7,635 kWh,
+    $1,126 -> $993/yr, 15-yr cost vs AFUE-95 $8,767 -> $6,768.
+  - HYB3 (all strategies): cooling 2,116 -> 1,556 kWh; switchover -990 to -1,026 kWh, -$129 to -$134/yr;
+    Smart Control-Emission uses the HP more (gas 22,399 -> 18,994 kBtu).
+  - COP < 1 hours: heating 420 -> 0, cooling 688 -> 0. Hours on the 0.7 floor: heating 826, cooling 1,308.
+  - See `validation/C11/comparison.md` (run with `--before C10`).
+- Commit: C11
+
 ## C10: ccASHP heating defrost and capacity loss = same EnergyPlus model as C09 (F07, F34)
 - Date / approved by: 12/13/2026, Abir
 - Validation Board finding(s): F07, F34 (ccASHP part); F06 continues in C11
