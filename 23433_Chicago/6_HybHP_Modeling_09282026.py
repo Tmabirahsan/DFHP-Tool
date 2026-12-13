@@ -894,23 +894,31 @@ def add_heating_sized_hp_heating(df: pd.DataFrame, hp_size_mbh: float) -> pd.Dat
         df["HP_HS_COP_SS"] * df["HP_HS_Mode"] * df["HP_HS_PLF"],
     )
 
-    # If HP_HS can meet the load, the heat pump provides heating.
-    # If HP_HS cannot meet the load, assume the heat pump is off and
-    # the backup electric heater serves the full hourly heating load.
-    df["HP_HS_Elec_Heating_kWh"] = np.where(
+    # C06 (12/12/2026, F10): standalone HP + electric backup, no compressor lockout.
+    # Mode 1: HP meets the whole load alone.
+    # Mode 2: HP stays on at full output (runtime 1, PLF 1) and delivers its
+    #         defrost-adjusted capacity; the electric backup covers only the shortfall.
+    #         (Before C06 the HP switched off and the backup carried 100% of the load.)
+    # Hybrids (HYB2) use the HP only in Mode 1 hours, so they are not affected.
+    df["HP_HS_Delivered_MBH"] = np.where(
         df["HP_HS_Mode"] == 1,
-        df["SH_MBH"] / df["HP_HS_COP_Adj"] / KWH_TO_KBTU,
+        df["SH_MBH"],
+        np.where(df["HP_HS_Mode"] == 2, np.maximum(df["HP_HS_AdjustedHeatCap"], 0.0), 0.0),
+    )
+    df["HP_HS_Elec_Heating_kWh"] = np.where(
+        df["HP_HS_Mode"] > 0,
+        df["HP_HS_Delivered_MBH"] / df["HP_HS_COP_Adj"] / KWH_TO_KBTU,
         0.0,
     )
 
     df["HP_HS_Elec_Backup_kWh"] = np.where(
         df["HP_HS_Mode"] == 2,
-        df["SH_MBH"] / KWH_TO_KBTU,
+        (df["SH_MBH"] - df["HP_HS_Delivered_MBH"]) / KWH_TO_KBTU,
         0.0,
     )
 
     df["HP_HS_Elec_Defrost_kWh"] = np.where(
-        (df["HP_HS_Mode"] == 1) & (df["OAT_F"] < 40),
+        (df["HP_HS_Mode"] > 0) & (df["OAT_F"] < 40),
         (0.000127 * df["OAT_F"] ** 2 - 0.0158 * df["OAT_F"] + 0.51) * hp_size_mbh / 48,
         0.0,
     )

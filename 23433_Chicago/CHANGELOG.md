@@ -37,6 +37,28 @@ leave results identical (dead code, unused constants and columns). `Nxx` = revie
 
 ---
 
+## C06: HS HP standalone runs with electric backup instead of switching off (F10)
+- Date / approved by: 12/12/2026, Abir (no compressor lockout)
+- Validation Board finding(s): F10
+- Script / function: `6_HybHP_Modeling_09282026.py`, `add_heating_sized_hp_heating()`
+- Before: in Mode 2 (defrost-adjusted capacity < load) the HP switched off and electric backup carried 100% of
+  the load: `HP_HS_Elec_Backup_kWh = SH / 3.413`, HP heating and defrost kWh = 0.
+- After: in Mode 2 the HP stays on at full output (runtime 1, PLF 1, COP = COP_SS) and delivers
+  `max(AdjustedHeatCap, 0)`; backup covers only the shortfall `(SH - delivered) / 3.413`; defrost kWh applies in
+  Mode 1 and Mode 2 below 40 F. No compressor lockout. New hourly column `HP_HS_Delivered_MBH`.
+- Not changed: HYB2 (uses the HP only in Mode 1 hours, furnace otherwise), HYB1 / CS HP, Scripts 6A/7/8
+  (availability is still `HP_HS_Mode == 1`).
+- Why: a standalone HP with strip backup keeps the compressor running; the strip only makes up the shortfall.
+- Impact (Chicago 1980 1800 sq ft, 90 MBH HS HP, vs D1; only the 9 HSPF ASHP case changes):
+  - 60 Mode 2 hours (-8 F to 2 F).
+  - Backup 523 -> 166 kWh; HP heating 7,263 -> 7,482; defrost 1,009 -> 1,070; total electricity 11,036 -> 10,959 kWh.
+  - Cost $1,435 -> $1,425/yr; CO2 13,373 -> 13,276 lb/yr; 15-yr cost vs AFUE-95 $11,840 -> $11,690.
+  - Peak electric 10 -> 14 kW. The backup is staged in 5 kW steps (`step_backup_heater_demand_kw`), so the
+    6.0 kWh shortfall at -8 F counts as a 10 kW stage, plus 3.8 kW of HP and defrost now running alongside it.
+    Before, the whole 9.7 kWh load was one 10 kW stage with the HP off.
+  - See `validation/C06/comparison.md` (run with `--before D1`).
+- Commit: C06
+
 ## D1: Clean up add_ac_cooling_calculations (dead code only)
 - Date / approved by: 12/12/2026, Abir
 - Validation Board finding(s): none (cleanup)
