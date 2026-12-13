@@ -858,9 +858,11 @@ def add_heating_sized_hp_heating(df: pd.DataFrame, hp_size_mbh: float) -> pd.Dat
         0.0,
     )
     df["HP_HS_AdjustedHeatCap"] = df["HP_HS_RealHeatCap"] - df["HP_HS_DefrostCap"]
+    # C08 (12/13/2026): same heating COP curve as the CS HP (same SEER 15 single-stage unit).
+    # Was 0.0000838*T^2 + 0.0371*T + 1.69, which ran 6-10% below the CS HP curve.
     df["HP_HS_COP_SS"] = np.where(
         df["SH_MBH"] > 0,
-        0.0000838 * df["OAT_F"] ** 2 + 0.0371 * df["OAT_F"] + 1.69,
+        0.000119 * df["OAT_F"] ** 2 + 0.0417 * df["OAT_F"] + 1.75,
         0.0,
     )
 

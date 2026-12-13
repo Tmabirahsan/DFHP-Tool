@@ -37,6 +37,26 @@ leave results identical (dead code, unused constants and columns). `Nxx` = revie
 
 ---
 
+## C08: HS HP heating COP uses the CS HP curve (F37)
+- Date / approved by: 12/13/2026, Abir
+- Validation Board finding(s): F37 (new), related F33
+- Script / function: `6_HybHP_Modeling_09282026.py`, `add_heating_sized_hp_heating()` (`HP_HS_COP_SS`)
+- Before: HS HP heating COP `0.0000838*T^2 + 0.0371*T + 1.69`: 6-10% below the CS HP curve
+  (3.62 vs 3.97 at 47 F, 2.34 vs 2.49 at 17 F), although both are the same SEER 15 single-stage unit.
+  No source for either curve.
+- After: HS HP uses the CS HP curve `0.000119*T^2 + 0.0417*T + 1.75` (the better of the two).
+- Why (Abir): any difference between the CS and HS heat pumps should come from sizing alone, not from the
+  performance of the heat pump.
+- Not changed: capacity curves, defrost, PLF, CS HP.
+- Impact (Chicago 1980 1800 sq ft, vs D2):
+  - 9 HSPF ASHP: HP heating 7,482 -> 6,961 kWh, total 10,645 -> 10,123 kWh, $1,384 -> $1,316/yr,
+    15-yr cost vs AFUE-95 $11,077 -> $10,059.
+  - HYB2 switchover strategies: -65 to -285 kWh, -$8 to -$37/yr.
+  - HYB2 Smart Control-Emission: more hours now go to the HP (gas 57,897 -> 55,570 kBtu, CO2 10,282 -> 10,254 lb),
+    cost $763 -> $775/yr.
+  - See `validation/C08/comparison.md` (run with `--before D2`).
+- Commit: C08
+
 ## D2: Move the C07 HP cooling curves inside the two cooling functions (style only)
 - Date / approved by: 12/12/2026, Abir
 - Script / functions: `6_HybHP_Modeling_09282026.py`, `add_hp_cs_cooling_calculations()`,
