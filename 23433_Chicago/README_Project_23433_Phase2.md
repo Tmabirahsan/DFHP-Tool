@@ -1,519 +1,228 @@
-# Project 23433 HVAC Modeling Workflow README
+# Project 23433 Phase 2: Hybrid Heating Tool, modeling workflow
 
-This README describes the Python workflow used to prepare weather/load inputs, size heat-pump equipment, and run annual HVAC energy, cost, emissions, lifecycle-cost, and peak-demand simulations for Project 23433.
+This folder holds the Python workflow that turns BEopt load simulations and 2022 weather into the three lookup
+tables used by the hybrid heating tool. It covers weather cleanup, load fitting, equipment sizing, an hourly
+simulation of 36 HVAC strategies, and the post-processing that builds the tool tables.
 
-The workflow uses six Python scripts and should be run in order from the project root folder.
+- Every model change since the initial commit is logged in [`CHANGELOG.md`](CHANGELOG.md) (C00 to C14), with
+  before/after results in `validation/<ID>/comparison.md`.
+- Open and closed review findings are tracked in `../23433 Workflow Validation Board.xlsx` (Findings sheet,
+  column I "Addressed").
+- This repository currently holds input data for **Chicago only** (6 cases: 1980 and 2006 vintages x 1800, 2400 and
+  3000 sq ft). `site_configurations_ph2.csv` lists all 78 sites (13 locations x 6 cases); the other 12 locations
+  need their weather, site input, energy factor and BEopt files added before they can run.
 
 ---
 
-## 1. Overall workflow
+## 1. Pipeline at a glance
+
+Run every script from this folder (`23433_Chicago`), in this order:
 
 ```text
-1_WeatherDataCleaning_07142026.py
-        ↓
-2_WBandRHCalculation_07142026.py
-        ↓
-3_Load_fitting_and_design_selection_07232026.py
-        ↓
-4_Update_input_files_07142026.py
-        ↓
-5_HP_auto_sizing_07232026.py
-        ↓
-6_HybHP_Modeling_08032026.py
+0_Update_all_beopt_simulation_data.py        BEopt raw data -> simulation workbooks (manual Excel step, see 4.0)
+1_WeatherDataCleaning_07142026.py            NOAA ISD-Lite -> cleaned hourly dry-bulb / dewpoint
+2_WBandRHCalculation_07142026.py             -> RH and wet-bulb
+3_Load_fitting_and_design_selection_09292026.py   load vs OAT curve + design loads
+4_Update_input_files_09292026.py             hourly site input files on 2022 weather
+5_HP_auto_sizing_09242026.py                 equipment sizes and installed costs
+6_HybHP_Modeling_09282026.py                 hourly simulation of all strategies (main engine)
+6A_Generate_Table1_Fixed_Switchover_Lookup_10062026.py   -> Table 1
+7_Smart_Cost_Price_Escalation_Analysis_10062026.py      -> Table 2
+8_Smart_Emission_Decarbonization_Analysis_10062026.py   -> Table 3
+9_Plot_Real_HP_COP_vs_OAT_09282026.py        QA plots only (optional)
+10_Final_validation.py                       15-year check of one case using Tables 1-3
 ```
 
-The first four scripts prepare weather and hourly load inputs. Script 5 sizes the HVAC equipment and updates the site configuration file. Script 6 runs the annual HVAC strategy simulations and generates the final results.
-
----
-
-## 2. Required Python packages
-
-The scripts use common scientific Python libraries plus PsychroLib for psychrometric calculations.
-
-Install the main dependencies with:
+Install the dependencies with:
 
 ```bash
 pip install pandas numpy matplotlib psychrolib openpyxl
 ```
 
-`openpyxl` is needed when reading Excel simulation files through pandas.
+---
+
+## 2. Where the results end up
+
+| What | Written by | Location |
+|---|---|---|
+| Per-site hourly and annual results | Script 6 | `Batch_Results_Phase 2/<site_name>/` |
+| **Table 1**, single-unit + fixed-switchover lookup | Script 6A | `Script6_Table1_Fixed_Switchover/Table1_Fixed_Switchover_Lookup_All_Sites.csv` |
+| **Table 2**, Smart Cost lookup by electricity-to-gas price ratio (1.5 to 10) | Script 7 | `Script7_Smart_Cost_Analysis/Table2_Smart_Cost_Price_Ratio_Lookup_All_Sites.csv` |
+| **Table 3**, Smart Emission lookup by grid decarbonization rate (1 to 10 %/yr) x year 1-15 | Script 8 | `Script8_Smart_Emission_Decarbonization/Table3_Smart_Emission_Decarbonization_15Year_Lookup_All_Sites.csv` |
+| 15-year validation of one case | Script 10 | `Tool validation/annual_results_all_strategies.csv`, `lifecycle_summary_all_strategies.csv` |
+| QA plots of derated HP COP vs OAT | Script 9 | `Script9_HP_Heating_Cooling_Derated_COP_vs_OAT/` |
+
+**Data delivered to the tool:** Tables 1, 2 and 3. A copy for all 78 sites is kept in `../Data For Tool/`. That copy
+was generated **before** changes C00-C14; to refresh it, re-run Scripts 5, 6, 6A, 7 and 8 for every site and copy
+the three `*_All_Sites.csv` files into `../Data For Tool/`. Table 3 is about 91 MB, close to GitHub's 100 MB per-file
+limit.
+
+All three tables share one row layout: site, location, vintage, floor area, furnace type/AFUE/size, hybrid type, HP
+type/size, control type, the lookup key (switchover temperature, price ratio, or decarbonization rate and year),
+installed costs, annual electricity/gas/energy, emissions, heating hours, seasonal efficiencies and peak demands.
 
 ---
 
-## 3. Project folder structure
-
-Run the scripts from the project root folder so the relative paths work correctly.
+## 3. Folder map
 
 ```text
-Project Root Folder/
-│
-├── 1_WeatherDataCleaning_07142026.py
-├── 2_WBandRHCalculation_07142026.py
-├── 3_Load_fitting_and_design_selection_07232026.py
-├── 4_Update_input_files_07142026.py
-├── 5_HP_auto_sizing_07232026.py
-├── 6_HybHP_Modeling_08032026.py
-│
-├── Weather/
-│   └── raw NOAA ISD-Lite files from this site (https://www.ncei.noaa.gov/pub/data/noaa/isd-lite/), e.g. Chicago_725300-94846-2022
-│
-├── Weather_Cleaned/
-│   ├── cleaned weather files created by Scripts 1
-│   └── calculated RH and wet-bulb temperature with drybulb temperature of all locations by Script 2
-│
+23433_Chicago/
+├── 0_ ... 10_*.py                     workflow scripts (section 1)
+├── CHANGELOG.md                       every model change, before/after
+├── README_Project_23433_Phase2.md     this file
+├── Weather/                           raw NOAA ISD-Lite files, e.g. Chicago_725300-94846-2022
+├── Weather_Cleaned/                   Scripts 1-2 output
 ├── Energy Simulation/
-│   ├── energy simulation output files from Energy Modeling of 1800sqft residential building (1980 and IECC2006)
-│   └── Load_Fit_Results/
-│       └── Upper envelop curve for calculating the design loads and combined load v.s. OAT curve for predicting the load created by Script 3
-│
-├── Site_Input/
-│   ├── original hourly site input CSV files (from Phase 1 study)
-│   └── Energy_factor_*.csv
-│
-├── Updated_Input_Files/
-│   ├── updated hourly site input CSV files by Script 4
-│   └── Energy_factor_*.csv copied from Site_Input/
-│
-├── Design_conditions.csv - Found from this site (https://ashrae-meteo.info/v3.0/)
-├── site_configurations_ph2_original.csv - as the template
-├── site_configurations_ph2.csv - actual file used by Script 6 for the modeling
-│
-└── Batch_Results_Phase 2/
-    └── final outputs from Script 6
+│   ├── 1800sqft/, 2400sqft/, 3000sqft/        BEopt workbooks per location and vintage
+│   │   ├── Updated Simulation Data/          Script 0 output (copies)
+│   │   └── Load_Fit_Results/                 Script 3 output per size
+│   └── Load_Fit_Results_All_Sizes/           Script 3 combined output (read by Scripts 4 and 5)
+├── Site_Input/                        original Phase 1 hourly site files + Energy_factor_<site>.csv
+├── Updated_Input_Files/<size>sqft/    Script 4 output (hourly OAT, WB, RH, load), read by Script 6
+├── Design_conditions.csv              ASHRAE heating/cooling design OATs (ashrae-meteo.info)
+├── site_configurations_ph2_original.csv   site list template (Script 5 input)
+├── site_configurations_ph2.csv        sized site list (Script 5 output, Script 6-8 input); active=1 runs a site
+├── Batch_Results_Phase 2/             Script 6 output
+├── Script6_Table1_Fixed_Switchover/   Script 6A output (Table 1)
+├── Script7_Smart_Cost_Analysis/       Script 7 output (Table 2)
+├── Script8_Smart_Emission_Decarbonization/   Script 8 output (Table 3)
+├── Script9_HP_Heating_Cooling_Derated_COP_vs_OAT/   Script 9 plots
+├── Tool validation/                   Script 10 output
+└── validation/                        change-by-change comparisons (run_case.py), see CHANGELOG.md
 ```
 
 ---
 
-## 4. Script-by-script instructions
+## 4. Script by script
 
-## Step 1 — Clean raw NOAA ISD-Lite weather data
+### 4.0 Script 0, update BEopt simulation workbooks
 
-### Script
+Copies BEopt raw hourly data into the `Plot Data` sheet of each `<Location>-<size>sqft_<vintage> RD.xlsx` workbook and
+saves the copy to `Energy Simulation/<size>sqft/Updated Simulation Data/` (originals are kept unless
+`OVERWRITE_ORIGINALS = True`).
+
+- Set the sizes to process with `BUILDING_SIZES` (currently `["3000sqft"]`; only 2400 and 3000 sq ft are supported).
+- **Manual step:** the saved copies have blank cached values in the formula columns (e.g. Total Cooling). Open each
+  copy in Excel, save it, and copy it back over the workbook in `Energy Simulation/<size>sqft/` before running
+  Script 3. (Board F16.)
+- The 1800 sq ft workbooks were built by hand and have no raw-data folder; OAT, indoor temperature and setpoint
+  columns are not refreshed by Script 0. (Board F28.)
+
+### 4.1 Script 1, clean weather
+
+Reads raw ISD-Lite files from `Weather/` (pattern `*-2022`), fills missing hours from the previous valid hour,
+removes duplicates, and writes `Weather_Cleaned/<file>_cleaned.csv`, a report per file, and the combined
+`Weather_Cleaned/all_locations_drybulb_dewpoint.csv`.
+
+### 4.2 Script 2, RH and wet-bulb
+
+Adds RH and wet-bulb (PsychroLib, sea-level pressure 101,325 Pa) and writes
+`Weather_Cleaned/all_locations_DB_DP_RH_WB.csv`.
+
+### 4.3 Script 3, load fitting and design loads
+
+Reads every workbook in `Energy Simulation/<size>sqft/` and `Design_conditions.csv`.
+
+- **Hourly load curve:** a two-piece fit of BEopt load vs outdoor dry-bulb, heating branch (3rd order, OAT < 60 F,
+  from Heating Delivered main) and total cooling branch (2nd order, OAT > 60 F), both forced through zero at 60 F.
+- **Design loads (C14):** the same two-piece curve evaluated at the ASHRAE heating and cooling design OATs. The
+  closest actual BEopt hour is reported for diagnostics and for the design sensible/latent split.
+- Outputs per size in `Energy Simulation/<size>sqft/Load_Fit_Results/` (fit summary, design selection, processed
+  hourly profile, plots) and combined in `Energy Simulation/Load_Fit_Results_All_Sizes/`:
+  `all_files_fit_summary.csv` (read by Script 4) and `all_files_design_condition_selection.csv` (read by Script 5).
+
+### 4.4 Script 4, hourly input files
+
+Reads `Site_Input/*.csv`, the cleaned weather and the combined fit summary. Replaces OAT with 2022 weather, adds WB
+and RH, recomputes `Load, MBH` from the Script 3 curve and splits it at 60 F into `SH, MBH` and `SC, MBH`. Writes
+`Updated_Input_Files/<size>sqft/<site_name>.csv` and copies the `Energy_factor_*.csv` files.
+
+### 4.5 Script 5, equipment sizing and installed cost
+
+Reads `site_configurations_ph2_original.csv` and `all_files_design_condition_selection.csv`; writes
+`site_configurations_ph2.csv`, `site_configurations_ph2_sizing_log.csv` and a summary plot.
+
+| Equipment | Rule (current) |
+|---|---|
+| Furnace | >= 1.40 x heating design load, 5 MBH steps, 40-120 MBH |
+| AC, CS HP | >= 1.15 x cooling design load, 6 MBH steps |
+| HS HP | >= 1.00 x heating design load (C02), 6 MBH steps, no cap (C03), never smaller than CS HP |
+| ccASHP, COP King, Mild Master | 1.00-1.15 x heating design load, 6 MBH steps, no cap (C03); sized from cooling (1.15 x) when cooling dominates |
+
+Installed costs: REMDB regressions for furnace, AC and CS/HS HP; NEEA VSHP cost tool inputs for the ccASHP family
+(sources not in the project, board F30).
+
+### 4.6 Script 6, hourly simulation (main engine)
+
+Reads `site_configurations_ph2.csv` (rows with `active = 1`), `Updated_Input_Files/<size>sqft/<site_name>.csv` and
+`Updated_Input_Files/Energy_factor_<location>.csv` (hourly electricity/gas prices, MOER and gas emission factor).
+
+Equipment models, with the change that last set each one (details in `CHANGELOG.md`):
+
+| Equipment | Model |
+|---|---|
+| Furnace 80/90/95 AFUE | part-load efficiency curve x AFUE/0.95; blower/inducer electricity (unchanged, F09 kept by decision) |
+| AC (SEER 14) | capacity and EIR curves vs OAT, single-stage PLF curve (D1) |
+| CS / HS HP heating | CS COP curve for both (C08), EnergyPlus frost/defrost model (C09), PLF on adjusted capacity, HS runs with electric strip for the shortfall (C06) |
+| CS / HS HP cooling | ResStock single-speed SEER 15 curves (C07/D2) |
+| ccASHP heating / cooling | capacity curve, defrost (C10), cycling below 20 % speed with Cd 0.40 and 0.7 floor (C11) |
+| COP King, Mild Master | performance tables, same defrost and cycling treatment (C12) |
+
+Strategies (36): furnace + AC at three AFUEs; HP-only for 9 HSPF ASHP, 10.5 HSPF ccASHP, COP King and Mild Master;
+hybrids HYB1 (CS HP), HYB2 (HS HP), HYB3 (ccASHP), HYB4 (COP King), HYB5 (Mild Master) with furnace backup, each
+with fixed switchover temperatures plus Smart Cost and Smart Emission hourly control. A hybrid runs the HP only in
+hours where it can carry the full load; otherwise the furnace runs.
+
+Outputs in `Batch_Results_Phase 2/<site_name>/`: hourly results, annual energy/electricity/cost/emissions tables,
+difference and LCC vs baseline, peak demand tables, `Data_Summary.csv` and plots.
+
+### 4.7 Script 6A, Table 1
+
+Reads the Script 6 hourly results and builds Table 1 (single-unit and fixed-switchover cases) per site and for all
+sites.
+
+### 4.8 Script 7, Table 2
+
+Re-runs the Smart Cost hourly decision for each electricity-to-gas price ratio on a grid of 1.5-10 (0.5 steps,
+0.25 steps between 2 and 5) and writes Table 2. Only the price ratio matters to the dispatch; prices are escalated
+later in Script 10.
+
+### 4.9 Script 8, Table 3
+
+Re-runs the Smart Emission hourly decision for each year 1-15 at grid decarbonization rates of 1-10 %/yr and writes
+Table 3, plus a summary and the multiplier table. Missing MOER hours are filled from the previous hour (C13).
+
+### 4.10 Script 9, COP QA plots (optional)
+
+Plots hourly derated HP COP vs OAT for heating and cooling from the Script 6 results.
+
+### 4.11 Script 10, 15-year validation
+
+Inputs are set in the `CONFIG` block at the top (location, vintage, floor area, year-1 prices, escalation rates,
+decarbonization rate). It reads Tables 1-3, escalates prices each year, interpolates Table 2 by price ratio and
+Table 3 by decarbonization rate, and writes annual and lifecycle summaries to `Tool validation/`. The price ratio
+must stay within 1.5-10 and the decarbonization rate within 1-10 %/yr, or the script stops with an error.
+
+---
+
+## 5. Re-running and checking a change
+
+`validation/run_case.py` copies the scripts into `validation/_work/<ID>/` (git-ignored), runs Script 6 (and
+Script 5 with `--run-sizing`) for Chicago 1980 1800 sq ft, and writes a before/after table:
 
 ```bash
-python 1_WeatherDataCleaning_07142026.py
+python validation/run_case.py --label C15 --before C14 --run-sizing
 ```
 
-### Purpose
-
-This script cleans raw NOAA ISD-Lite hourly weather files. It:
-
-- reads raw ISD-Lite files from the `Weather` folder;
-- treats missing dry-bulb or dewpoint values as missing full weather rows;
-- fills missing weather rows from the previous valid hour;
-- fills leading missing rows from the next valid hour by default;
-- adds missing hourly timestamps if needed;
-- removes duplicate timestamps;
-- creates a cleaning report for each location;
-- creates one combined dry-bulb/dewpoint file for all locations.
-
-### Main inputs
-
-| Input | Default location | Notes |
-|---|---|---|
-| Raw NOAA ISD-Lite weather files | `Weather/` | Default file pattern: `*-2022` |
-
-### Main outputs
-
-| Output | Default location |
-|---|---|
-| Cleaned weather file for each location | `Weather_Cleaned/<raw_file>_cleaned.csv` |
-| Cleaning report for each location | `Weather_Cleaned/<raw_file>_cleaned_report.txt` |
-| Batch cleaning summary | `Weather_Cleaned/batch_cleaning_summary.csv` |
-| Combined dry-bulb/dewpoint file | `Weather_Cleaned/all_locations_drybulb_dewpoint.csv` |
-
-### Useful command-line options
-
-```bash
-python 1_WeatherDataCleaning_07142026.py \
-  --input-folder Weather \
-  --output-folder Weather_Cleaned \
-  --pattern "*-2022" \
-  --temperature-units c
-```
+The comparison lands in `validation/C15/comparison.md`. Log the change in `CHANGELOG.md` and the board.
 
 ---
 
-## Step 2 — Calculate relative humidity and wet-bulb temperature
-
-### Script
-
-```bash
-python 2_WBandRHCalculation_07142026.py
-```
-
-### Purpose
-
-This script calculates relative humidity and wet-bulb temperature for every location using the cleaned dry-bulb and dewpoint data from Step 1. It uses PsychroLib with standard atmospheric pressure of `101325 Pa`.
-
-The script also:
-
-- converts dry-bulb temperature from °C to °F;
-- converts dewpoint temperature from °C to °F;
-- converts wet-bulb temperature from °C to °F;
-- corrects physically inconsistent rows where dewpoint is higher than dry-bulb by setting dewpoint equal to dry-bulb.
-
-### Main inputs
-
-| Input | Default location |
-|---|---|
-| Combined dry-bulb/dewpoint file | `Weather_Cleaned/all_locations_drybulb_dewpoint.csv` |
-
-### Main outputs
-
-| Output | Default location |
-|---|---|
-| Combined DB/DP/RH/WB file | `Weather_Cleaned/all_locations_DB_DP_RH_WB.csv` |
-| Dewpoint correction summary | `Weather_Cleaned/dewpoint_adjustment_summary.csv` |
-
----
-
-## Step 3 — Fit load profiles and select design loads
-
-### Script
-
-```bash
-python 3_Load_fitting_and_design_selection_07232026.py
-```
-
-### Purpose
-
-This script processes energy simulation output files and develops load-vs-outdoor-air-temperature relationships.
-
-It:
-
-- reads EnergyPlus / energy simulation outputs from `Energy Simulation`;
-- creates a combined load profile;
-- fits combined load vs. outdoor dry-bulb temperature;
-- uses a single 3rd-order polynomial when the combined-load fit is acceptable;
-- uses a piecewise fallback when the original combined-load fit has low R² (LA, CA);
-- fits upper-envelope linear functions for design total heating load and total cooling load;
-- uses heating and cooling design OATs from `Design_conditions.csv`;
-- calculates design total heating and cooling loads using the upper-envelope linear functions;
-- reports the closest actual hourly datapoint as diagnostics;
-- reports sensible and latent cooling loads associated with the selected cooling design condition.
-
-### Main inputs
-
-| Input | Default location | Notes |
-|---|---|---|
-| Energy simulation files | `Energy Simulation/` | Reads `.xlsx`, `.xls`, and `.csv` |
-| Design condition file | `Design_conditions.csv` | Contains heating and cooling design OATs |
-
-### Required simulation columns
-
-The script expects columns similar to:
-
-```text
-My Design - Weather: Outdoor Drybulb (F)
-My Design - Delivered Energy: Heating Delivered (main) (Btu)
-My Design - Delivered Energy: Cooling Delivered (sensible) (Btu)
-My Design - Delivered Energy: Cooling Delivered (total) (Btu)
-My Design - Delivered Energy: Cooling Delivered (latent) (Btu)
-```
-
-### Main outputs
-
-| Output | Default location |
-|---|---|
-| All-file fit summary | `Energy Simulation/Load_Fit_Results/all_files_fit_summary.csv` |
-| All-file design selection summary | `Energy Simulation/Load_Fit_Results/all_files_design_condition_selection.csv` |
-| Processed hourly load profile | `Energy Simulation/Load_Fit_Results/<base>_with_load_profiles.csv` |
-| Per-file fit summary | `Energy Simulation/Load_Fit_Results/<base>_fit_summary.csv` |
-| Per-file design-condition selection | `Energy Simulation/Load_Fit_Results/<base>_design_condition_selection.csv` |
-| Combined load fit plot | `Energy Simulation/Load_Fit_Results/<base>_combined_load_fit.png` |
-| Heating load fit plot | `Energy Simulation/Load_Fit_Results/<base>_total_heating_load_fit.png` |
-| Cooling load fit plot | `Energy Simulation/Load_Fit_Results/<base>_total_cooling_load_fit.png` |
-
-### Important downstream files
-
-The two most important outputs from this step are:
-
-```text
-Energy Simulation/Load_Fit_Results/all_files_fit_summary.csv
-Energy Simulation/Load_Fit_Results/all_files_design_condition_selection.csv
-```
-
-`all_files_fit_summary.csv` is used by Step 4.  
-`all_files_design_condition_selection.csv` is used by Step 5.
-
----
-
-## Step 4 — Update hourly input files
-
-### Script
-
-```bash
-python 4_Update_input_files_07142026.py
-```
-
-### Purpose
-
-This script updates the original hourly site input files using cleaned weather data and selected load-fitting equations.
-
-It:
-
-- reads original site input files from `Site_Input`;
-- matches each file by location and building vintage/year;
-- replaces old dry-bulb temperature with cleaned weather dry-bulb temperature;
-- adds/updates wet-bulb temperature;
-- adds/updates relative humidity;
-- recalculates `Load, MBH` using the selected combined-load fit from Step 3;
-- splits the load into heating and cooling using a 60°F balance temperature;
-- saves updated copies to `Updated_Input_Files` without overwriting the original `Site_Input` files.
-
-### Main inputs
-
-| Input | Default location | Source |
-|---|---|---|
-| Original hourly input files | `Site_Input/*.csv` | Existing project input files |
-| Cleaned weather file | `Weather_Cleaned/all_locations_DB_DP_RH_WB.csv` | Step 2 |
-| Fit summary | `Energy Simulation/Load_Fit_Results/all_files_fit_summary.csv` | Step 3 |
-
-### Main outputs
-
-| Output | Default location |
-|---|---|
-| Updated hourly input files | `Updated_Input_Files/<input_file>.csv` |
-| Update summary | `Updated_Input_Files/update_input_files_summary.csv` |
-
-### Main updated columns
-
-| Column | Description |
-|---|---|
-| `OAT, F` | Cleaned dry-bulb temperature |
-| `OATwb, F` | Wet-bulb temperature |
-| `RH` | Relative humidity, percent |
-| `Load, MBH` | Recalculated combined load |
-| `SH, MBH` | Heating load; equals `Load, MBH` when `OAT < 60°F`, otherwise `0` |
-| `SC, MBH` | Cooling load; equals `Load, MBH` when `OAT > 60°F`, otherwise `0` |
-
----
-
-## Step 5 — Auto-size HVAC equipment
-
-### Script
-
-```bash
-python 5_HP_auto_sizing_07232026.py
-```
-
-### Purpose
-
-This script updates HVAC equipment sizes in the site configuration file using design heating and cooling loads from Step 3.
-
-It sizes:
-
-- AC;
-- cooling-sized ASHP (`HP_CS_sz`);
-- heating-sized ASHP (`HP_HS_sz`);
-- cold-climate ASHP (`ccASHP_sz`).
-
-The current version includes an optional warm-climate ccASHP correction. When enabled, if design heating load is lower than design cooling load, the ccASHP can be sized from cooling load using `CCASHP_COOLING_SIZE_FACTOR`.
-
-### Main inputs
-
-| Input | Default location | Source |
-|---|---|---|
-| Original site configuration | `site_configurations_ph2_original.csv` | User-maintained input |
-| Design selection file | `Energy Simulation/Load_Fit_Results/all_files_design_condition_selection.csv` | Step 3 |
-
-### Main outputs
-
-| Output | Default location |
-|---|---|
-| Updated site configuration | `site_configurations_ph2.csv` |
-| Sizing QA log | `site_configurations_ph2_sizing_log.csv` |
-| Sizing summary plot | `site_configurations_ph2_sizing_summary.png` |
-
-### Main sizing parameters
-
-```python
-COOLING_SIZE_FACTOR_MIN = 1.15
-SIZE_INCREMENT_MBH = 6.0
-CCASHP_HEATING_SIZE_FACTOR_MIN = 1.00
-CCASHP_HEATING_SIZE_FACTOR_PREFERRED_MAX = 1.15
-CCASHP_MAX_SIZE_MBH = 60.0
-CCASHP_USE_COOLING_BASED_SIZING_WHEN_COOLING_LOAD_DOMINATES = True
-CCASHP_COOLING_SIZE_FACTOR = 1.15
-```
-
-### Equipment sizing logic
-
-| Equipment | Sizing method |
-|---|---|
-| AC | Sizes to meet `COOLING_SIZE_FACTOR_MIN × design cooling load`, then rounds up to the nearest 6 MBH |
-| CS HP | Sizes to meet `COOLING_SIZE_FACTOR_MIN × design cooling load`, then rounds up to the nearest 6 MBH |
-| HS HP | Keeps existing `HP_HS_sz`, unless a hard-coded override is provided |
-| ccASHP | Sizes from heating load by default; optionally sizes from cooling load when design cooling load is larger than design heating load; rounds up to the nearest 6 MBH; caps at 60 MBH |
-
----
-
-## Step 6 — Run annual HVAC strategy simulations
-
-### Script
-
-```bash
-python 6_HybHP_Modeling_08032026.py
-```
-
-### Purpose
-
-This is the main annual simulation script. It calculates hourly and annual performance for the HVAC strategies.
-
-It calculates:
-
-- hourly heating and cooling energy;
-- furnace gas and electricity use;
-- ASHP and ccASHP electricity use;
-- defrost energy;
-- backup electric heat;
-- annual HVAC energy consumption;
-- annual operating cost;
-- annual marginal operating emissions;
-- annual difference from baseline;
-- lifecycle-cost difference;
-- peak total electricity demand;
-- peak heating electricity demand;
-- peak cooling electricity demand;
-- peak gas demand;
-- cooling load/capacity ratio diagnostics.
-
-### Main inputs
-
-| Input | Default location | Source |
-|---|---|---|
-| Updated hourly load/weather files | `Updated_Input_Files/<site_base>_<vintage>.csv` | Step 4 |
-| Hourly energy/cost/emission factors | `Updated_Input_Files/Energy_factor_<site_base>.csv` | User-provided / existing project input |
-| Updated site configuration | `site_configurations_ph2.csv` | Step 5 |
-
-### Site activation
-
-The script uses the `active` column in `site_configurations_ph2.csv`.
-
-```text
-active = 1 → run this site
-active = 0 → skip this site
-```
-
-The script normally runs only active sites because:
-
-```python
-RUN_ONLY_ACTIVE_SITES = True
-```
-
-### Main per-site outputs
-
-Each active site gets a folder under:
-
-```text
-Batch_Results_Phase 2/<site_name>/
-```
-
-Typical outputs include:
-
-| Output | File |
-|---|---|
-| Hourly results | `<site_name>_Hourly_Results.csv` |
-| Annual HVAC energy by fuel/end use | `Annual_HVAC_Energy_by_Fuel_and_End_Use_kBtu.csv` |
-| Annual electricity by end use | `Annual_Electricity_Consumption_by_End_Use.csv` |
-| Peak total electric demand | `Peak_Hourly_Total_Electricity_Demand_by_Strategy.csv` |
-| Peak heating electric demand | `Peak_Hourly_Heating_Electricity_Demand_by_Strategy.csv` |
-| Peak cooling electric demand | `Peak_Hourly_Cooling_Electricity_Demand_by_Strategy.csv` |
-| Peak gas demand | `Peak_Hourly_Total_Gas_Demand_by_Strategy.csv` |
-| Annual operating cost | `Annual_HVAC_Operating_Cost_by_Equipment_and_End_Use.csv` |
-| Annual marginal emissions | `Annual_Marginal_Operating_Emissions_by_Equipment.csv` |
-| Annual difference and LCC vs baseline | `Annual_Difference_and_LCC_vs_<baseline>.csv` |
-| Site summary | `Data_Summary.csv` |
-
-### Main plot outputs
-
-The script also saves plots for annual energy, electricity use, cost, emissions, LCC, peak demand, and hourly cooling load/capacity ratio.
-
-### Cross-site outputs
-
-| Output | Default location |
-|---|---|
-| Max cooling load/capacity ratio summary | `Batch_Results_Phase 2/Max_Cooling_Load_to_Capacity_Ratio_by_Site.csv` |
-| Max cooling load/capacity ratio plot | `Batch_Results_Phase 2/Max_Cooling_Load_to_Capacity_Ratio_by_Site.png` |
-
----
-
-## 5. Key dependency chain
-
-```text
-Weather/*-2022
-    ↓
-1_WeatherDataCleaning_07142026.py
-    ↓
-Weather_Cleaned/all_locations_drybulb_dewpoint.csv
-    ↓
-2_WBandRHCalculation_07142026.py
-    ↓
-Weather_Cleaned/all_locations_DB_DP_RH_WB.csv
-    ↓
-4_Update_input_files_07142026.py
-    ↓
-Updated_Input_Files/*.csv
-
-Energy Simulation/*
-Design_conditions.csv
-    ↓
-3_Load_fitting_and_design_selection_07232026.py
-    ↓
-Energy Simulation/Load_Fit_Results/all_files_fit_summary.csv
-    ↓
-4_Update_input_files_07142026.py
-    ↓
-Updated_Input_Files/*.csv
-
-Energy Simulation/*
-Design_conditions.csv
-    ↓
-3_Load_fitting_and_design_selection_07232026.py
-    ↓
-Energy Simulation/Load_Fit_Results/all_files_design_condition_selection.csv
-    ↓
-5_HP_auto_sizing_07232026.py
-    ↓
-site_configurations_ph2.csv
-    ↓
-6_HybHP_Modeling_08032026.py
-
-Updated_Input_Files/*.csv
-Updated_Input_Files/Energy_factor_*.csv
-    ↓
-6_HybHP_Modeling_08032026.py
-```
-
----
-
-## 6. Recommended run sequence
-
-Run the scripts from the project root folder.
-
-```bash
-python 1_WeatherDataCleaning_07142026.py
-python 2_WBandRHCalculation_07142026.py
-python 3_Load_fitting_and_design_selection_07232026.py
-python 4_Update_input_files_07142026.py
-python 5_HP_auto_sizing_07232026.py
-python 6_HybHP_Modeling_08032026.py
-```
-
----
-
-## 7. Checks before running the final annual model
-
-Before running Script 6, confirm the following:
-
-1. `Updated_Input_Files` contains one updated hourly load/weather file for each active site.
-2. `Updated_Input_Files` contains matching `Energy_factor_*.csv` files.
-3. `site_configurations_ph2.csv` exists and has correct equipment sizes.
-4. The `active` column in `site_configurations_ph2.csv` is set correctly.
-5. `site_name` values in `site_configurations_ph2.csv` match the naming convention expected by Script 6.
-6. There are no duplicate active `site_name` values.
-7. The baseline system is either `AFUE-95%` or `AFUE-80%`.
-
----
-
+## 6. Checks before a full run
+
+1. `Energy Simulation/<size>sqft/` has a recalculated workbook for every location and vintage (Script 0 manual step).
+2. `Updated_Input_Files/<size>sqft/` has one hourly file per active site, plus an `Energy_factor_<location>.csv` per location.
+3. `site_configurations_ph2.csv` was regenerated by Script 5 after the latest Script 3 run, and `active` is set as intended.
+4. `site_name` values are unique and follow `<City>_<ST>_2022_<vintage>_<size>sqft`.
+5. Close the outputs in Excel before running; Windows locks open files.
+6. Long OneDrive paths can exceed 260 characters (board F21); run from a short path if a file is "not found".
