@@ -37,6 +37,42 @@ leave results identical (dead code, unused constants and columns). `Nxx` = revie
 
 ---
 
+## C14: Design loads from the best-fit load curve instead of the upper envelope (F15)
+
+**Requested by Abir:** "sizing should be done based on the line fit that we used, not based on the upper envelope case ...
+sizing should be done based on the load that sits on the curve." Smaller units also reduce part-load derates.
+
+| | Before | After |
+| --- | --- | --- |
+| Script 3 design load | Separate upper-envelope straight line (every BEopt hour at or below it) at the ASHRAE design OAT | Two-piece best-fit curve (the same curve that generates the hourly loads) at the ASHRAE design OAT |
+| Script 3 outputs | `... from Upper Envelope Linear Fit (kBtu)`, envelope rows in `fit_summary`, envelope lines in the heating/cooling plots | `... from Best-Fit Curve (kBtu)`, `Heating/Cooling Best-Fit Branch Function`; plots show the branch curves |
+
+**Removed (Script 3):** `fit_upper_envelope_linear()`; the `heating_fit` / `cooling_fit` envelope fits; the two
+upper-envelope rows in `*_fit_summary.csv`; columns `Upper Envelope Max Exceedance Above Line`, `Upper Envelope Mean
+Gap Below Line`, `Upper Envelope Max Gap Below Line`. Script 5 reads `Design Total Heating/Cooling Load (kBtu)`, which is
+unchanged. Also removed `check_3_plot_fits.py` (it plotted the envelope lines; Script 3's own heating/cooling plots
+now show the best-fit design curves). The IECC2006 1800 sq ft CS HP/AC now sizes to 12 MBH (cooling design load
+10.3 kBtu/h); no minimum-size floor was added.
+
+**Design loads (kBtu/h), envelope -> best-fit:**
+
+| Case | Heating | Cooling |
+| --- | --- | --- |
+| 1980 1800 | 35.9 -> 28.9 | 22.1 -> 16.8 |
+| 1980 2400 | 44.2 -> 36.4 | 25.5 -> 19.9 |
+| 1980 3000 | 52.9 -> 44.1 | 28.8 -> 22.7 |
+| 2006 1800 | 30.2 -> 24.7 | 16.4 -> 10.3 |
+| 2006 2400 | 37.5 -> 31.5 | 18.7 -> 11.9 |
+| 2006 3000 | 45.2 -> 38.5 | 21.0 -> 13.3 |
+
+**Sizes, Chicago 1980 1800 (Script 5 re-run, `site_configurations_ph2.csv` updated for all 6 Chicago cases):**
+Furnace 55 -> 45, AC 30 -> 24, CS HP 30 -> 24, HS HP 90 -> 78, ccASHP 66 -> 54, COP King 72 -> 60, Mild Master 84 -> 72.
+
+**Results vs C13 (Chicago 1980 1800):** all strategies cheaper to install and slightly cheaper to run. AFUE-95
+$680 -> $664/yr; 9 HSPF ASHP 9,207 -> 8,943 kWh, $1,197 -> $1,163, backup 19 -> 50 kWh; ccASHP 7,635 -> 7,549 kWh,
+backup 3 -> 37; COP King 5,794 -> 5,725; Mild Master 6,986 -> 6,770; HYB1 Smart Cost 15-yr vs AFUE-95 $136 -> -$23.
+Full table: `validation/C14/comparison.md`.
+
 ## C13: Missing MOER hours filled from the previous hour (F19)
 
 **Requested by Abir:** "missing MOER should use a cell fill up formula using immediate previous cells value".

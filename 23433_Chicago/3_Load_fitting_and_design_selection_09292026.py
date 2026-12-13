@@ -42,6 +42,10 @@
 # 2. when the combined-load fitting R2<0.7, use the piecewise fallback but for the cooling branch, use 
 # Cooling Delivered total, not Cooling Delivered sensible.
 
+# C14 (12/13/2026, Abir): design loads now come from the two-piece best-fit curve used for the hourly
+# loads, evaluated at the ASHRAE design OATs. The upper-envelope linear fits below (7/23) were removed.
+# See CHANGELOG.md.
+#
 # Modified by Meng Kong on 7/23/2026 to update design-load determination:
 # 1. Use upper-envelope linear fits for total heating and total cooling loads, so all valid hourly
 # load points are at or below the fitted line.
@@ -448,85 +452,6 @@ def fit_linear(x, y, y_name="Load"):
     """Fit linear curve y = a*OAT + b."""
     return fit_polynomial(x, y, order=1, y_name=y_name)
 
-def fit_upper_envelope_linear(x, y, y_name="Load"):
-    """Fit a tight upper-envelope line y = m*OAT + b.
-    The fitted line is constrained so every valid load point is at or below
-    the line. For any slope m, the smallest valid intercept is:
-        b = max(y_i - m*x_i)
-    The function then searches for the slope that minimizes the mean squared
-    vertical gap between the line and the observed load points.
-    """
-    x = np.asarray(x, dtype=float)
-    y = np.asarray(y, dtype=float)
-    mask = np.isfinite(x) & np.isfinite(y)
-    x_fit = x[mask]
-    y_fit = y[mask]
-
-    if len(x_fit) < 2:
-        return None
-
-    x_range = np.nanmax(x_fit) - np.nanmin(x_fit)
-    y_range = np.nanmax(y_fit) - np.nanmin(y_fit)
-    if x_range == 0 or not np.isfinite(x_range):
-        return None
-
-    # Use ordinary least-squares only to create a broad slope search range.
-    ols_coeffs = np.polyfit(x_fit, y_fit, 1)
-    ols_slope = float(ols_coeffs[0])
-    slope_scale = max(abs(y_range / x_range), abs(ols_slope), 1.0)
-    lower = ols_slope - 20.0 * slope_scale
-    upper = ols_slope + 20.0 * slope_scale
-
-    def objective(slope: float) -> float:
-        intercept = np.max(y_fit - slope * x_fit)
-        y_pred = slope * x_fit + intercept
-        residual = y_pred - y_fit
-        return float(np.mean(residual ** 2))
-
-    # Golden-section search for the tightest upper-envelope line.
-    gr = (np.sqrt(5.0) - 1.0) / 2.0
-    a, b = lower, upper
-    c = b - gr * (b - a)
-    d = a + gr * (b - a)
-    fc = objective(c)
-    fd = objective(d)
-
-    for _ in range(160):
-        if fc > fd:
-            a = c
-            c = d
-            fc = fd
-            d = a + gr * (b - a)
-            fd = objective(d)
-        else:
-            b = d
-            d = c
-            fd = fc
-            c = b - gr * (b - a)
-            fc = objective(c)
-
-    slope = (a + b) / 2.0
-    intercept = float(np.max(y_fit - slope * x_fit))
-    coeffs = np.array([slope, intercept], dtype=float)
-    y_pred = np.polyval(coeffs, x_fit)
-    r2 = calc_r2(y_fit, y_pred)
-    func = polynomial_function_string(coeffs, y_name=y_name, variable="OAT")
-    max_exceedance = float(np.max(y_fit - y_pred))
-    mean_gap = float(np.mean(y_pred - y_fit))
-    max_gap = float(np.max(y_pred - y_fit))
-
-    return {
-        "coefficients": coeffs,
-        "x_fit": x_fit,
-        "y_fit": y_fit,
-        "y_pred": y_pred,
-        "r2": r2,
-        "function": func,
-        "max_exceedance_above_line": max_exceedance,
-        "mean_gap_below_line": mean_gap,
-        "max_gap_below_line": max_gap,
-    }
-
 def fit_is_below_r2_threshold(fit_result, threshold: float) -> bool:
     """Return True when a fit is missing, has invalid R2, or has R2 below the threshold."""
     if fit_result is None:
@@ -574,11 +499,6 @@ def make_fit_summary_row(
         "R2": fit_result["r2"],
         "Notes": notes,
     }
-
-    if "max_exceedance_above_line" in fit_result:
-        row["Upper Envelope Max Exceedance Above Line (kBtu)"] = fit_result["max_exceedance_above_line"]
-        row["Upper Envelope Mean Gap Below Line (kBtu)"] = fit_result["mean_gap_below_line"]
-        row["Upper Envelope Max Gap Below Line (kBtu)"] = fit_result["max_gap_below_line"]
 
     return add_coefficients_to_summary_row(row, fit_result)
 
@@ -827,10 +747,14 @@ def design_condition_selection_rows(
     heating_design_fit,
     cooling_design_fit,
 ):
-    """Select design heating/cooling loads from upper-envelope linear fits."""
+    """Select design heating/cooling loads from the two-piece best-fit curve.
+
+    C14 (12/13/2026): the design load is the same two-piece curve that generates the hourly
+    loads, evaluated at the ASHRAE design OAT (was a separate upper-envelope line).
+    """
     rows = []
 
-    # Heating design load from upper-envelope linear function.
+    # Heating design load from the two-piece heating branch (OAT < 60 F).
     if is_valid_design_oat(design_heating_oat_f):
         design_oat = float(design_heating_oat_f)
 
@@ -840,7 +764,7 @@ def design_condition_selection_rows(
                 "Selection Type": "Heating design condition",
                 "Design Condition Match": design_condition_match,
                 "Heating Design OAT (F)": design_oat,
-                "Status": "No valid upper-envelope heating fit available",
+                "Status": "No valid two-piece heating branch available",
             })
         else:
             design_load = float(np.polyval(heating_design_fit["coefficients"], design_oat))
@@ -858,11 +782,11 @@ def design_condition_selection_rows(
             row_data = {
                 "File": file_path.name,
                 "Selection Type": "Heating design condition",
-                "Design Load Method": "Upper-envelope linear fit",
+                "Design Load Method": "Two-piece best-fit curve",
                 "Design Condition Match": design_condition_match,
                 "Heating Design OAT (F)": design_oat,
-                "Heating Upper-Envelope Linear Function": heating_design_fit["function"],
-                "Design Total Heating Load from Upper Envelope Linear Fit (kBtu)": design_load,
+                "Heating Best-Fit Branch Function": heating_design_fit["function"],
+                "Design Total Heating Load from Best-Fit Curve (kBtu)": design_load,
                 "Design Total Heating Load (kBtu)": design_load,
                 "Status": "OK",
             }
@@ -880,9 +804,9 @@ def design_condition_selection_rows(
 
             rows.append(row_data)
 
-    # Cooling design load from upper-envelope linear function.
+    # Cooling design load from the two-piece total-cooling branch (OAT > 60 F).
     # Sensible/latent cooling loads are still reported from the closest actual hourly datapoint
-    # because the upper-envelope function only predicts total cooling load.
+    # because the branch only predicts total cooling load.
     if is_valid_design_oat(design_cooling_oat_f):
         design_oat = float(design_cooling_oat_f)
 
@@ -892,7 +816,7 @@ def design_condition_selection_rows(
                 "Selection Type": "Cooling design condition",
                 "Design Condition Match": design_condition_match,
                 "Cooling Design OAT (F)": design_oat,
-                "Status": "No valid upper-envelope cooling fit available",
+                "Status": "No valid two-piece cooling branch available",
             })
         else:
             design_load = float(np.polyval(cooling_design_fit["coefficients"], design_oat))
@@ -910,11 +834,11 @@ def design_condition_selection_rows(
             row_data = {
                 "File": file_path.name,
                 "Selection Type": "Cooling design condition",
-                "Design Load Method": "Upper-envelope linear fit",
+                "Design Load Method": "Two-piece best-fit curve",
                 "Design Condition Match": design_condition_match,
                 "Cooling Design OAT (F)": design_oat,
-                "Cooling Upper-Envelope Linear Function": cooling_design_fit["function"],
-                "Design Total Cooling Load from Upper Envelope Linear Fit (kBtu)": design_load,
+                "Cooling Best-Fit Branch Function": cooling_design_fit["function"],
+                "Design Total Cooling Load from Best-Fit Curve (kBtu)": design_load,
                 "Design Total Cooling Load (kBtu)": design_load,
                 "Status": "OK",
             }
@@ -1097,21 +1021,6 @@ def process_one_file(
 
     print("  Two-piece combined-load fit selected for this case.")
 
-    # Design-condition fits: upper-envelope linear functions.
-    # These functions are constrained so all valid hourly heating/cooling load points
-    # are at or below the fitted line. Design loads are predicted from these functions.
-    heating_fit = fit_upper_envelope_linear(
-        oat,
-        total_heating_load,
-        y_name="Upper Envelope Total Heating Load",
-    )
-
-    cooling_fit = fit_upper_envelope_linear(
-        oat,
-        total_cooling_load,
-        y_name="Upper Envelope Total Cooling Load",
-    )
-
     # Two-piece branch fits for combined-load curve fitting.
     heating_branch_fit = None
     cooling_branch_fit = None
@@ -1241,27 +1150,6 @@ def process_one_file(
         )
     )
 
-    # Existing design-condition fit summary rows are still saved.
-    summary_rows.append(
-        make_fit_summary_row(
-            file_path=file_path,
-            fit_name="Total Heating Load from Heating Delivered main vs OAT - upper-envelope linear",
-            fit_result=heating_fit,
-            fit_method="Upper-envelope linear fit for design-condition heating load",
-            notes="All valid heating load points are constrained to be at or below this line.",
-        )
-    )
-
-    summary_rows.append(
-        make_fit_summary_row(
-            file_path=file_path,
-            fit_name="Total Cooling Load from Cooling Delivered total vs OAT - upper-envelope linear",
-            fit_result=cooling_fit,
-            fit_method="Upper-envelope linear fit for design-condition cooling load",
-            notes="All valid total cooling load points are constrained to be at or below this line.",
-        )
-    )
-
     summary_df = pd.DataFrame(summary_rows)
 
     summary_df.insert(
@@ -1290,8 +1178,8 @@ def process_one_file(
         design_heating_oat_f=design_heating_oat_f,
         design_cooling_oat_f=design_cooling_oat_f,
         design_condition_match=design_condition_match,
-        heating_design_fit=heating_fit,
-        cooling_design_fit=cooling_fit,
+        heating_design_fit=heating_branch_fit,
+        cooling_design_fit=cooling_branch_fit,
     )
 
     if not design_selection_df.empty:
@@ -1322,24 +1210,24 @@ def process_one_file(
     save_plot(
         oat,
         total_heating_load,
-        heating_fit,
+        heating_branch_fit,
         xlabel="Outdoor Drybulb Temperature (F)",
         ylabel="Total Heating Load from Heating Delivered main (kBtu)",
-        title=f"Total Heating Load vs OAT with Upper-Envelope Fit: {base_name}",
+        title=f"Total Heating Load vs OAT with Best-Fit Heating Branch: {base_name}",
         data_label="Heating Delivered main > 0 data",
-        fit_label="Upper-envelope linear fit",
+        fit_label="Two-piece heating branch (design curve)",
         output_path=output_folder / f"{base_name}_total_heating_load_fit.png",
     )
 
     save_plot(
         oat,
         total_cooling_load,
-        cooling_fit,
+        cooling_branch_fit,
         xlabel="Outdoor Drybulb Temperature (F)",
         ylabel="Total Cooling Load from Cooling Delivered total (kBtu)",
-        title=f"Total Cooling Load vs OAT with Upper-Envelope Fit: {base_name}",
+        title=f"Total Cooling Load vs OAT with Best-Fit Cooling Branch: {base_name}",
         data_label="Cooling Delivered total > 0 data",
-        fit_label="Upper-envelope linear fit",
+        fit_label="Two-piece cooling branch (design curve)",
         output_path=output_folder / f"{base_name}_total_cooling_load_fit.png",
     )
 
