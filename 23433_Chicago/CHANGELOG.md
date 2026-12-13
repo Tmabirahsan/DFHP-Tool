@@ -37,6 +37,21 @@ leave results identical (dead code, unused constants and columns). `Nxx` = revie
 
 ---
 
+## D2: Move the C07 HP cooling curves inside the two cooling functions (style only)
+- Date / approved by: 12/12/2026, Abir
+- Script / functions: `6_HybHP_Modeling_09282026.py`, `add_hp_cs_cooling_calculations()`,
+  `add_hp_hs_cooling_calculations()`
+- Before (C07): curve coefficients and EER_82/EER_95 were module-level constants (`HP_COOLING_SEER`,
+  `HP_COOLING_CAP_RATIO_COEFFS`, `HP_COOLING_EIR_RATIO_COEFFS`, `HP_COOLING_PLF_AT_HALF_LOAD`,
+  `HP_COOLING_EER_82`, `HP_COOLING_EER_95`) with a helper `_quad()`.
+- After: each function writes its curves out explicitly, like the rest of Script 6
+  (`hp_cooling_seer = 15.0`, `hp_cs_/hp_hs_cap_ratio_curve`, `..._eir_ratio_curve`, `..._eer_82`, `..._eer_95`).
+- **Removed:** the six `HP_COOLING_*` constants and `_quad()`.
+- Why: match the existing coding style (everything declared inside the function).
+- Impact (Chicago 1980 1800 sq ft, vs C07): none. Summary and hourly outputs identical (largest difference
+  2e-12, floating-point rounding order). See `validation/D2/comparison.md`.
+- Commit: D2
+
 ## C07: Single-stage HP cooling curves from SEER 15 (ResStock single-speed curves)
 - Date / approved by: 12/12/2026, Abir
 - Validation Board finding(s): new finding (HP cooling used more energy than the SEER 14 AC)

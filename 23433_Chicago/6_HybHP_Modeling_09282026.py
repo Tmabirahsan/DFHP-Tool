@@ -209,27 +209,6 @@ BACKUP_HEATER_STEP_KW = 5.0
 BACKUP_HEATER_MAX_KW = 20.0
 CCASHP_HEATING_CAPACITY_MULTIPLIER = 1.0 # the nomimal heating and cooling capacity of ccASHP is the same
 
-# C07 (12/12/2026): single-stage HP cooling performance (HP_CS and HP_HS), built from SEER.
-# Source: ResStock / BEopt single-speed DX curves (OpenStudio-HPXML v1.5 hvac.rb; Cutler et al., NREL 2013).
-# The biquadratic f(WB, OAT) curves are evaluated at indoor WB = 67 F (AHRI rating) and re-normalized
-# to 1.0 at 95 F, which leaves quadratics in OAT:
-#   CapRatio(OAT) = capacity / capacity at 95 F
-#   EIRRatio(OAT) = EIR / EIR at 95 F
-# Rated efficiency from SEER, using the model's own part-load curve at PLR 0.5 so the unit reproduces SEER:
-#   EER_82 = SEER / PLF(0.5);  EER_95 = EER_82 * EIRRatio(82);  EER(OAT) = EER_95 / EIRRatio(OAT)
-HP_COOLING_SEER = 15.0
-HP_COOLING_CAP_RATIO_COEFFS = (1.401663, -0.003011, -0.00001281)   # a + b*OAT + c*OAT^2
-HP_COOLING_EIR_RATIO_COEFFS = (0.997761, -0.017403, 0.00018344)    # a + b*OAT + c*OAT^2
-HP_COOLING_PLF_AT_HALF_LOAD = 0.0844 * 0.5 + 0.8732                 # same PLF curve as HP heating
-
-
-def _quad(coeffs, x):
-    return coeffs[0] + coeffs[1] * x + coeffs[2] * x ** 2
-
-
-HP_COOLING_EER_82 = HP_COOLING_SEER / HP_COOLING_PLF_AT_HALF_LOAD
-HP_COOLING_EER_95 = HP_COOLING_EER_82 * _quad(HP_COOLING_EIR_RATIO_COEFFS, 82.0)
-
 # COP King / Mild Master variable-capacity model assumptions.
 VARIABLE_HP_CYCLING_DEGRADATION_COEFF = 0.25
 VARIABLE_HP_HEATING_COP_OAT_F = np.array([-25.0, -10.0, -3.0, 5.0, 17.0, 34.0, 47.0, 54.0])
@@ -1197,18 +1176,36 @@ def add_hp_cs_cooling_calculations(df: pd.DataFrame, sizing: Mapping[str, float]
     capacity_hp = float(sizing["HP_CS_sz"])
     cooling_needed = df["SC_MBH"] > 0
 
-    # C07: capacity and efficiency from SEER (see HP_COOLING_* constants).
+    # C07: SEER 15 single-stage HP. ResStock single-speed curves (OpenStudio-HPXML v1.5;
+    # Cutler et al., NREL 2013) evaluated at indoor WB 67 F and normalized to 1.0 at 95 F.
+    hp_cooling_seer = 15.0
+
     # Step A: temperature-derated total cooling capacity, MBH (HP size = rated capacity at 95 F)
+    hp_cs_cap_ratio_curve = (
+        -0.00001281 * df["OAT_F"] ** 2
+        - 0.003011 * df["OAT_F"]
+        + 1.401663
+    )
     df["HP_CS_Cooling_TotalCap_MBH"] = np.where(
         cooling_needed,
-        _quad(HP_COOLING_CAP_RATIO_COEFFS, df["OAT_F"]) * capacity_hp,
+        hp_cs_cap_ratio_curve * capacity_hp,
         0.0,
     )
 
-    # Step B: steady-state EER at this OAT
+    # Step B: steady-state EER from SEER
+    #   EER_82 = SEER / PLF(0.5), with PLF(0.5) = 0.0844*0.5 + 0.8732 (same PLF curve as HP heating)
+    #   EER_95 = EER_82 * EIR ratio at 82 F
+    #   EER(OAT) = EER_95 / EIR ratio(OAT)
+    hp_cs_eir_ratio_curve = (
+        0.00018344 * df["OAT_F"] ** 2
+        - 0.017403 * df["OAT_F"]
+        + 0.997761
+    )
+    hp_cs_eer_82 = hp_cooling_seer / (0.0844 * 0.5 + 0.8732)
+    hp_cs_eer_95 = hp_cs_eer_82 * (0.00018344 * 82.0 ** 2 - 0.017403 * 82.0 + 0.997761)
     df["HP_CS_Cooling_EER_SS"] = np.where(
         cooling_needed,
-        HP_COOLING_EER_95 / _quad(HP_COOLING_EIR_RATIO_COEFFS, df["OAT_F"]),
+        hp_cs_eer_95 / hp_cs_eir_ratio_curve,
         0.0,
     )
 
@@ -1277,18 +1274,36 @@ def add_hp_hs_cooling_calculations(df: pd.DataFrame, sizing: Mapping[str, float]
     capacity_hp = float(sizing["HP_HS_sz"])
     cooling_needed = df["SC_MBH"] > 0
 
-    # C07: capacity and efficiency from SEER (see HP_COOLING_* constants).
+    # C07: SEER 15 single-stage HP. ResStock single-speed curves (OpenStudio-HPXML v1.5;
+    # Cutler et al., NREL 2013) evaluated at indoor WB 67 F and normalized to 1.0 at 95 F.
+    hp_cooling_seer = 15.0
+
     # Step A: temperature-derated total cooling capacity, MBH (HP size = rated capacity at 95 F)
+    hp_hs_cap_ratio_curve = (
+        -0.00001281 * df["OAT_F"] ** 2
+        - 0.003011 * df["OAT_F"]
+        + 1.401663
+    )
     df["HP_HS_Cooling_TotalCap_MBH"] = np.where(
         cooling_needed,
-        _quad(HP_COOLING_CAP_RATIO_COEFFS, df["OAT_F"]) * capacity_hp,
+        hp_hs_cap_ratio_curve * capacity_hp,
         0.0,
     )
 
-    # Step B: steady-state EER at this OAT
+    # Step B: steady-state EER from SEER
+    #   EER_82 = SEER / PLF(0.5), with PLF(0.5) = 0.0844*0.5 + 0.8732 (same PLF curve as HP heating)
+    #   EER_95 = EER_82 * EIR ratio at 82 F
+    #   EER(OAT) = EER_95 / EIR ratio(OAT)
+    hp_hs_eir_ratio_curve = (
+        0.00018344 * df["OAT_F"] ** 2
+        - 0.017403 * df["OAT_F"]
+        + 0.997761
+    )
+    hp_hs_eer_82 = hp_cooling_seer / (0.0844 * 0.5 + 0.8732)
+    hp_hs_eer_95 = hp_hs_eer_82 * (0.00018344 * 82.0 ** 2 - 0.017403 * 82.0 + 0.997761)
     df["HP_HS_Cooling_EER_SS"] = np.where(
         cooling_needed,
-        HP_COOLING_EER_95 / _quad(HP_COOLING_EIR_RATIO_COEFFS, df["OAT_F"]),
+        hp_hs_eer_95 / hp_hs_eir_ratio_curve,
         0.0,
     )
 
