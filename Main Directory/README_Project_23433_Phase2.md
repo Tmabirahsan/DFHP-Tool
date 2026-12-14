@@ -4,13 +4,13 @@ This folder holds the Python workflow that turns BEopt load simulations and 2022
 tables used by the hybrid heating tool. It covers weather cleanup, load fitting, equipment sizing, an hourly
 simulation of 36 HVAC strategies, and the post-processing that builds the tool tables.
 
-- Every model change since the initial commit is logged in [`CHANGELOG.md`](CHANGELOG.md) (C00 to C14), with
+- Every model change since the initial commit is logged in [`CHANGELOG.md`](CHANGELOG.md) (C00 to C15, D1 to D9), with
   before/after results in `validation/<ID>/comparison.md`.
 - Open and closed review findings are tracked in `../23433 Workflow Validation Board.xlsx` (Findings sheet,
   column I "Addressed").
-- This repository currently holds input data for **Chicago only** (6 cases: 1980 and 2006 vintages x 1800, 2400 and
-  3000 sq ft). `site_configurations_ph2.csv` lists all 78 sites (13 locations x 6 cases); the other 12 locations
-  need their weather, site input, energy factor and BEopt files added before they can run.
+- The repository holds input data for all **78 homes**: 13 locations x 2 vintages (1980, IECC 2006) x 3 sizes
+  (1800, 2400, 3000 sq ft). All 78 are active in `site_configurations_ph2.csv`.
+- To produce the final tables on your own PC, follow section 1A.
 
 ---
 
@@ -41,6 +41,50 @@ pip install pandas numpy matplotlib psychrolib openpyxl
 
 ---
 
+## 1A. Running the full workflow on your PC
+
+All inputs are in the repository, so the final tables can be generated locally.
+
+**One-time setup** (Command Prompt):
+
+```bat
+pip install pandas numpy matplotlib openpyxl psychrolib
+```
+
+**Run** from inside `Main Directory`, in this order, waiting for each script to finish:
+
+```bat
+cd "Main Directory"
+python 1_WeatherDataCleaning_07142026.py
+python 2_WBandRHCalculation_07142026.py
+python 3_Load_fitting_and_design_selection_09292026.py
+python 4_Update_input_files_09292026.py
+python 5_HP_auto_sizing_09242026.py
+python 6_HybHP_Modeling_09282026.py
+python 6A_Generate_Table1_Fixed_Switchover_Lookup_10062026.py
+python 7_Smart_Cost_Price_Escalation_Analysis_10062026.py
+python 8_Smart_Emission_Decarbonization_Analysis_10062026.py
+```
+
+- Skip Script 0: the BEopt workbooks are already in `Energy Simulation/<size>sqft/`.
+- Do not skip Script 5: it sizes all 78 homes from the current design loads (C14).
+- Script 6 is the long step (hourly simulation of 78 homes).
+- `BASELINE_AFUE = 95` (Script 6, line 196) sets the furnace used for the hybrids and the baseline.
+- Output folders are created by the scripts; you do not need to make them.
+
+**Final tables:**
+
+| Table | File |
+| --- | --- |
+| Table 1, fixed switchover | `Final_Results/Fixed_Switchover/Table1_Fixed_Switchover_Lookup_All_Sites.csv` |
+| Table 2, Smart Cost | `Final_Results/Smart_Cost/Table2_Smart_Cost_Price_Ratio_Lookup_All_Sites.csv` |
+| Table 3, Smart Emission | `Final_Results/Smart_Emission/Table3_Smart_Emission_Decarbonization_15Year_Lookup_All_Sites.csv` |
+
+Each folder also holds one subfolder per home with that home's table and plots. Copy the three `_All_Sites` files
+into `../Data For Tool/` to share them. GitHub rejects files over 100 MB, so check Table 3's size before pushing.
+
+---
+
 ## 2. Where the results end up
 
 | What | Written by | Location |
@@ -55,9 +99,9 @@ pip install pandas numpy matplotlib psychrolib openpyxl
 These output folders are created when the scripts run and are not kept in the repo (git-ignored). Only the
 three tables are delivered, through `../Data For Tool/`.
 
-**Data delivered to the tool:** Tables 1, 2 and 3. A copy for all 78 sites is kept in `../Data For Tool/`. That copy
-was generated **before** changes C00-C14; to refresh it, re-run Scripts 5, 6, 6A, 7 and 8 for every site and copy
-the three `*_All_Sites.csv` files into `../Data For Tool/`. Table 3 is about 91 MB, close to GitHub's 100 MB per-file
+**Data delivered to the tool:** Tables 1, 2 and 3. The 78-site copy in `../Data For Tool/` was generated **before**
+changes C00-C15 (the `*_Chicago_Demo.csv` files there are current). To refresh it, run the full workflow (section 1A)
+and copy the three `*_All_Sites.csv` files into `../Data For Tool/`. Table 3 is about 91 MB, close to GitHub's 100 MB per-file
 limit.
 
 All three tables share one row layout: site, location, vintage, floor area, furnace type/AFUE/size, hybrid type, HP

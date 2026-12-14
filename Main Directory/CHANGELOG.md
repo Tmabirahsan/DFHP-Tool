@@ -37,6 +37,12 @@ leave results identical (dead code, unused constants and columns). `Nxx` = revie
 
 ---
 
+## D10: README run instructions (Abir)
+- New root `README.md` (GitHub landing page): folder overview and quick-start commands.
+- Workflow README: new section 1A "Running the full workflow on your PC" (setup, script order, notes, where the
+  final tables are); stale notes updated (all 78 homes now have inputs; change log runs to C15 / D9).
+- No code or results changed.
+
 ## D9: Final tables written under `Final_Results/` (Abir)
 - Date / approved by: 2026-12-13 / Abir
 - Output folders renamed, one per control:
