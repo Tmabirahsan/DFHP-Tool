@@ -27,7 +27,7 @@ SITE_CONFIG_FILE = Path("site_configurations_ph2.csv")
 SCRIPT6_OUTPUT_ROOT = Path("Batch_Results_Phase 2")
 
 # Standalone Table 1 output folder.
-OUTPUT_ROOT = Path("Script6_Table1_Fixed_Switchover")
+OUTPUT_ROOT = Path("Final_Results") / "Fixed_Switchover"
 
 RUN_ONLY_ACTIVE_SITES = True
 

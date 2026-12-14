@@ -26,7 +26,7 @@ import matplotlib.pyplot as plt
 
 SITE_CONFIG_FILE = Path("site_configurations_ph2.csv")
 SCRIPT6_OUTPUT_ROOT = Path("Batch_Results_Phase 2")
-OUTPUT_ROOT = Path("Script7_Smart_Cost_Analysis")
+OUTPUT_ROOT = Path("Final_Results") / "Smart_Cost"
 
 RUN_ONLY_ACTIVE_SITES = True
 

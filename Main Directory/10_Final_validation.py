@@ -7,9 +7,9 @@ import pandas as pd
 SCRIPT_DIR = Path(__file__).resolve().parent
 CONFIG = {
     # Keep these paths relative to the script folder, matching the original project layout.
-    'table1': SCRIPT_DIR / 'Script6_Table1_Fixed_Switchover/Table1_Fixed_Switchover_Lookup_All_Sites.csv',
-    'table2': SCRIPT_DIR / 'Script7_Smart_Cost_Analysis/Table2_Smart_Cost_Price_Ratio_Lookup_All_Sites.csv',
-    'table3': SCRIPT_DIR / 'Script8_Smart_Emission_Decarbonization/Table3_Smart_Emission_Decarbonization_15Year_Lookup_All_Sites.csv',
+    'table1': SCRIPT_DIR / 'Final_Results/Fixed_Switchover/Table1_Fixed_Switchover_Lookup_All_Sites.csv',
+    'table2': SCRIPT_DIR / 'Final_Results/Smart_Cost/Table2_Smart_Cost_Price_Ratio_Lookup_All_Sites.csv',
+    'table3': SCRIPT_DIR / 'Final_Results/Smart_Emission/Table3_Smart_Emission_Decarbonization_15Year_Lookup_All_Sites.csv',
     'output_dir': SCRIPT_DIR / 'Tool validation',
     'location': 'Los Angeles CA',
     'vintage_year': 1980,

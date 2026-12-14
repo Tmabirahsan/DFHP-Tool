@@ -35,7 +35,7 @@ SITE_CONFIG_FILE = Path("site_configurations_ph2.csv")
 # Standard Script-6 output root.
 SCRIPT6_OUTPUT_ROOT = Path("Batch_Results_Phase 2")
 
-OUTPUT_ROOT = Path("Script8_Smart_Emission_Decarbonization")
+OUTPUT_ROOT = Path("Final_Results") / "Smart_Emission"
 
 RUN_ONLY_ACTIVE_SITES = True
 

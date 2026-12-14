@@ -24,10 +24,6 @@ leave results identical (dead code, unused constants and columns). `Nxx` = revie
 **Entry template**
 
 ```
-
-## D8 — Rename `23433_Chicago` to `Main Directory` (Abir)
-- Folder renamed with `git mv` (history kept). References updated in `.gitignore`, README, this log and `validation/run_case.py`. Scripts use relative paths, so nothing else changes.
-- Older entries below still say `23433_Chicago`; read it as `Main Directory`.
 ## Cxx: <short title>
 - Date / approved by:
 - Validation Board finding(s):
@@ -40,6 +36,20 @@ leave results identical (dead code, unused constants and columns). `Nxx` = revie
 ```
 
 ---
+
+## D9: Final tables written under `Final_Results/` (Abir)
+- Date / approved by: 2026-12-13 / Abir
+- Output folders renamed, one per control:
+  - Script 6A: `Script6_Table1_Fixed_Switchover/` -> `Final_Results/Fixed_Switchover/`
+  - Script 7: `Script7_Smart_Cost_Analysis/` -> `Final_Results/Smart_Cost/`
+  - Script 8: `Script8_Smart_Emission_Decarbonization/` -> `Final_Results/Smart_Emission/`
+- Script 10 reads the three `_All_Sites` tables from the new paths. README and `.gitignore` updated
+  (`Final_Results/` is git-ignored; shared tables go in `Data For Tool/`).
+- File names, contents and per-site subfolders unchanged. No model results changed.
+
+## D8: Rename `23433_Chicago` to `Main Directory` (Abir)
+- Folder renamed with `git mv` (history kept). References updated in `.gitignore`, README, this log and `validation/run_case.py`. Scripts use relative paths, so nothing else changes.
+- Older entries below still say `23433_Chicago`; read it as `Main Directory`.
 
 ## D7: Repo clean-up, keep only what the workflow needs
 - Date / approved by: 2026-12-13 / Abir ("only keep the files that are important for the workflow")

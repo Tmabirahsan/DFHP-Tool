@@ -46,9 +46,9 @@ pip install pandas numpy matplotlib psychrolib openpyxl
 | What | Written by | Location |
 |---|---|---|
 | Per-site hourly and annual results | Script 6 | `Batch_Results_Phase 2/<site_name>/` |
-| **Table 1**, single-unit + fixed-switchover lookup | Script 6A | `Script6_Table1_Fixed_Switchover/Table1_Fixed_Switchover_Lookup_All_Sites.csv` |
-| **Table 2**, Smart Cost lookup by electricity-to-gas price ratio (1.5 to 10) | Script 7 | `Script7_Smart_Cost_Analysis/Table2_Smart_Cost_Price_Ratio_Lookup_All_Sites.csv` |
-| **Table 3**, Smart Emission lookup by grid decarbonization rate (1 to 10 %/yr) x year 1-15 | Script 8 | `Script8_Smart_Emission_Decarbonization/Table3_Smart_Emission_Decarbonization_15Year_Lookup_All_Sites.csv` |
+| **Table 1**, single-unit + fixed-switchover lookup | Script 6A | `Final_Results/Fixed_Switchover/Table1_Fixed_Switchover_Lookup_All_Sites.csv` |
+| **Table 2**, Smart Cost lookup by electricity-to-gas price ratio (1.5 to 10) | Script 7 | `Final_Results/Smart_Cost/Table2_Smart_Cost_Price_Ratio_Lookup_All_Sites.csv` |
+| **Table 3**, Smart Emission lookup by grid decarbonization rate (1 to 10 %/yr) x year 1-15 | Script 8 | `Final_Results/Smart_Emission/Table3_Smart_Emission_Decarbonization_15Year_Lookup_All_Sites.csv` |
 | 15-year validation of one case | Script 10 | `Tool validation/annual_results_all_strategies.csv`, `lifecycle_summary_all_strategies.csv` |
 | QA plots of derated HP COP vs OAT | Script 9 | `Script9_HP_Heating_Cooling_Derated_COP_vs_OAT/` |
 
@@ -90,8 +90,8 @@ Main Directory/
                                        (latest change keeps results/ for --before); see CHANGELOG.md
 
 Created when the scripts run (not kept in the repo, git-ignored):
-  Batch_Results_Phase 2/ (Script 6), Script6_Table1_Fixed_Switchover/ (6A), Script7_Smart_Cost_Analysis/ (7),
-  Script8_Smart_Emission_Decarbonization/ (8), Script9_HP_Heating_Cooling_Derated_COP_vs_OAT/ (9),
+  Batch_Results_Phase 2/ (Script 6), Final_Results/ with Fixed_Switchover/ (6A), Smart_Cost/ (7),
+  Smart_Emission/ (8), Script9_HP_Heating_Cooling_Derated_COP_vs_OAT/ (9),
   Tool validation/ (10)
 ```
 
