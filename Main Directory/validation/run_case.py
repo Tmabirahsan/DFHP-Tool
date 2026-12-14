@@ -2,7 +2,7 @@
 
 Used to fill the "Impact" section of each CHANGELOG.md entry with reproducible numbers.
 
-Usage (from the 23433_Chicago folder):
+Usage (from the "Main Directory" folder):
     python validation/run_case.py --label C01 --run-sizing
     python validation/run_case.py --label C04 --sites Chicago_IL_2022_1980_1800sqft
 

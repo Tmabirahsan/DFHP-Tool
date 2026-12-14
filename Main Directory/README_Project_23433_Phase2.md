@@ -16,7 +16,7 @@ simulation of 36 HVAC strategies, and the post-processing that builds the tool t
 
 ## 1. Pipeline at a glance
 
-Run every script from this folder (`23433_Chicago`), in this order:
+Run every script from this folder (`Main Directory`), in this order:
 
 ```text
 0_Update_all_beopt_simulation_data.py        BEopt raw data -> simulation workbooks (manual Excel step, see 4.0)
@@ -69,7 +69,7 @@ installed costs, annual electricity/gas/energy, emissions, heating hours, season
 ## 3. Folder map
 
 ```text
-23433_Chicago/
+Main Directory/
 ├── 0_ ... 10_*.py                     workflow scripts (section 1)
 ├── CHANGELOG.md                       every model change, before/after
 ├── README_Project_23433_Phase2.md     this file

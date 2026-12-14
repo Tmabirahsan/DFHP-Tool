@@ -8,7 +8,7 @@ Chicago_IL_2022_1980_1800sqft. They were regenerated from the unmodified scripts
 `Batch_Results_Phase 2` outputs exactly. (The committed `Data_Summary.csv` was hand-edited on 10/22, so the
 baseline uses the regenerated copy.)
 
-**How to reproduce a comparison** (from the `23433_Chicago` folder):
+**How to reproduce a comparison** (from the `Main Directory` folder):
 
 ```
 python validation/run_case.py --label C01 --run-sizing
@@ -24,6 +24,10 @@ leave results identical (dead code, unused constants and columns). `Nxx` = revie
 **Entry template**
 
 ```
+
+## D8 — Rename `23433_Chicago` to `Main Directory` (Abir)
+- Folder renamed with `git mv` (history kept). References updated in `.gitignore`, README, this log and `validation/run_case.py`. Scripts use relative paths, so nothing else changes.
+- Older entries below still say `23433_Chicago`; read it as `Main Directory`.
 ## Cxx: <short title>
 - Date / approved by:
 - Validation Board finding(s):
@@ -99,7 +103,7 @@ leave results identical (dead code, unused constants and columns). `Nxx` = revie
   unchanged; the `update_input_files_summary*.csv` files now list the 2006 files too.
 - Chicago run for all 6 homes (1980/2006 x 1800/2400/3000 sqft) through Scripts 6, 6A, 7, 8 with only the Chicago
   sites active. Demo tables in `Data For Tool/` (`Table1/2/3_..._Chicago_Demo.csv`, same columns as the
-  All_Sites files; 384 / 2,160 / 13,500 rows). Plots in `23433_Chicago/Chicago_Demo_Plots/`.
+  All_Sites files; 384 / 2,160 / 13,500 rows). Plots in `Main Directory/Chicago_Demo_Plots/`.
 - `Data For Tool/Phase2_Wireframe_Crosswalk_Tables1-3.xlsx`: maps every tool wireframe field to its Table 1-3
   column, plus a field dictionary and an old-field -> new-field list (F20).
 - No model equations changed.
