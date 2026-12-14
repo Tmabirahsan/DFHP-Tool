@@ -52,6 +52,9 @@ pip install pandas numpy matplotlib psychrolib openpyxl
 | 15-year validation of one case | Script 10 | `Tool validation/annual_results_all_strategies.csv`, `lifecycle_summary_all_strategies.csv` |
 | QA plots of derated HP COP vs OAT | Script 9 | `Script9_HP_Heating_Cooling_Derated_COP_vs_OAT/` |
 
+These output folders are created when the scripts run and are not kept in the repo (git-ignored). Only the
+three tables are delivered, through `../Data For Tool/`.
+
 **Data delivered to the tool:** Tables 1, 2 and 3. A copy for all 78 sites is kept in `../Data For Tool/`. That copy
 was generated **before** changes C00-C14; to refresh it, re-run Scripts 5, 6, 6A, 7 and 8 for every site and copy
 the three `*_All_Sites.csv` files into `../Data For Tool/`. Table 3 is about 91 MB, close to GitHub's 100 MB per-file
@@ -82,13 +85,14 @@ installed costs, annual electricity/gas/energy, emissions, heating hours, season
 ├── Design_conditions.csv              ASHRAE heating/cooling design OATs (ashrae-meteo.info)
 ├── site_configurations_ph2_original.csv   site list template (Script 5 input)
 ├── site_configurations_ph2.csv        sized site list (Script 5 output, Script 6-8 input); active=1 runs a site
-├── Batch_Results_Phase 2/             Script 6 output
-├── Script6_Table1_Fixed_Switchover/   Script 6A output (Table 1)
-├── Script7_Smart_Cost_Analysis/       Script 7 output (Table 2)
-├── Script8_Smart_Emission_Decarbonization/   Script 8 output (Table 3)
-├── Script9_HP_Heating_Cooling_Derated_COP_vs_OAT/   Script 9 plots
-├── Tool validation/                   Script 10 output
-└── validation/                        change-by-change comparisons (run_case.py), see CHANGELOG.md
+├── Chicago_Demo_Plots/                bar plots of the Chicago demo run vs AFUE-80/90/95 baselines
+└── validation/                        run_case.py, baseline/, and comparison.md/.csv + sizes.csv per change
+                                       (latest change keeps results/ for --before); see CHANGELOG.md
+
+Created when the scripts run (not kept in the repo, git-ignored):
+  Batch_Results_Phase 2/ (Script 6), Script6_Table1_Fixed_Switchover/ (6A), Script7_Smart_Cost_Analysis/ (7),
+  Script8_Smart_Emission_Decarbonization/ (8), Script9_HP_Heating_Cooling_Derated_COP_vs_OAT/ (9),
+  Tool validation/ (10)
 ```
 
 ---

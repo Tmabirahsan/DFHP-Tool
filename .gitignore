@@ -1,0 +1,10 @@
+# Script outputs: created when the workflow runs, not kept in the repo (D7)
+23433_Chicago/Batch_Results_Phase 2/
+23433_Chicago/Script6_Table1_Fixed_Switchover/
+23433_Chicago/Script7_Smart_Cost_Analysis/
+23433_Chicago/Script8_Smart_Emission_Decarbonization/
+23433_Chicago/Script9_HP_Heating_Cooling_Derated_COP_vs_OAT/
+23433_Chicago/Tool validation/
+# Personal editor settings and scratch work
+.vscode/
+scratch/

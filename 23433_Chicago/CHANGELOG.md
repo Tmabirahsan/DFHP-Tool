@@ -37,6 +37,21 @@ leave results identical (dead code, unused constants and columns). `Nxx` = revie
 
 ---
 
+## D7: Repo clean-up, keep only what the workflow needs
+- Date / approved by: 2026-12-13 / Abir ("only keep the files that are important for the workflow")
+- Removed (all still in git history):
+  - `scratch/` (review check scripts and outputs), `walkthrough/` (stage-by-stage explainers, now covered by the
+    README), `.vscode/` (personal editor settings).
+  - Script outputs, which the scripts recreate on every run and which predated C00-C15: `Batch_Results_Phase 2/`,
+    `Script6_Table1_Fixed_Switchover/`, `Script7_Smart_Cost_Analysis/`, `Script8_Smart_Emission_Decarbonization/`,
+    `Script9_HP_Heating_Cooling_Derated_COP_vs_OAT/`, `Tool validation/` (incl. `Validation summary.xlsx` and
+    `Validation summary_Meng.xlsx`).
+  - `validation/<ID>/results/` for C01-C14, D1, D2 (per-change summary CSVs). Each change keeps `comparison.md`,
+    `comparison.csv` and `sizes.csv`; `validation/baseline/` and `validation/C15/results/` are kept because
+    `run_case.py` compares against them.
+- Added `.gitignore` for the script output folders, `.vscode/` and `scratch/`. README folder map updated.
+- No code or results changed.
+
 ## C15: ccASHP variable-speed model as in ResStock (heating, cooling and sizing) (F38)
 - Date / approved by: 2026-12-13 / Abir
 - Validation Board finding(s): F38 (was flag only), follows C10 and C11
